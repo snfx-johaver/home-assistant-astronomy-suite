@@ -112,7 +112,7 @@ All cards are prefixed **"ASS"** in the card picker for easy discovery.
 - ✅ Cards JS auto-deployed and auto-registered on setup
 - ✅ Separate integration domain — no shared state
 
-### 🧩 Smaller cards, same sky — local 2.0.1 preview
+### 🧩 New in 2.0.1: smaller cards, same sky
 
 Want just eclipses beside your weather card? Add **Night Sky Highlights**, open
 its visual editor and leave **Show upcoming eclipses** on. Switch off Moon,
@@ -135,7 +135,7 @@ layouts stay on by default.
 
 The deep-sky titles now match the suite's compact icon headers. Finger dragging
 keeps hold of the 3D Sky Dome, and forecast panels no longer have a double inset.
-These changes are a **local preview**, not a published 2.0.1 release.
+Version **2.0.1** was previewed in the author's Home Assistant before release.
 
 ---
 
