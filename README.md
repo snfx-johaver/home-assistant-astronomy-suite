@@ -4,8 +4,13 @@
 
 **Your sky. Your location. Your next chance to look.**
 
-Astronomy Space Suite brings observing conditions, sky events, the Moon,
-space weather, satellites and NASA imagery into Home Assistant.
+Astronomy Space Suite turns Home Assistant into your mission control for
+observing conditions, sky events, the Moon, space weather, satellites and NASA
+imagery. Know when to look up — and when the clouds have other plans.
+
+Yes, I know what the acronym spells — and no, I'm not changing it.
+The universe has a sense of humor, and so do I 🍑🚀
+
 It adds its own entities and card resources without replacing your dashboards.
 
 <p align="center">
@@ -357,6 +362,8 @@ their peak times. Seeing and quality are estimates, not measurements.
 Enable **Observing conditions** in integration options. A narrow card keeps
 the timeline scrollable instead of squeezing its labels.
 
+Check the forecast before making coffee at 2 a.m.
+
 ```yaml
 type: custom:observation-planner-card
 entity: sensor.astronomy_space_suite_observing_score
@@ -481,6 +488,8 @@ Explore the Sun and all eight planets in a calculated, interactive orrery.
 Toggle planets and orbit lines, and zoom to inspect the inner system.
 Displayed AU distances remain calculated values even when orbit spacing is
 compressed.
+
+Yes, Uranus is included. Let's all try to be grown-ups about it.
 
 ![Live solar-system orrery on the author's Home Assistant](docs/images/live-solar-system.webp)
 
