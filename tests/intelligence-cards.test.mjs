@@ -6,7 +6,7 @@ const makeState = (state, attributes = {}) => stateObject("sensor.fixture", stat
 
 const {bindings} = loadBundleWithSandbox(BUNDLES.astronomy, [
   "ObservationPlannerCard", "ObservationPlannerEditor", "NightSkyHighlightsCard",
-  "AstroLunarCard", "SolarActivityCard", "IssTrackerCard", "finiteValue", "renderSkyPath", "localStamp",
+  "AstroLunarCard", "SolarActivityCard", "IssTrackerCard", "IssTrackerCardEditor", "finiteValue", "renderSkyPath", "localStamp",
 ], sandbox => {
   sandbox.document.createElement = () => {
     let html = "";
@@ -145,4 +145,89 @@ test("satellite forecast explains an empty pass window and daylight visibility",
     ...attributes,passes:[{start:future,peak:future,end,observer_dark:false,sunlit:true,max_elevation:30,sky_path:[]}],
   })});
   assert.match(host.innerHTML,/Daylight pass/);
+});
+
+test("satellite forecast toggles independently update unchanged data", () => {
+  const card=new bindings.IssTrackerCard();
+  const host={innerHTML:""};
+  card.shadowRoot.querySelector=selector=>selector===".iss-pass"?host:null;
+  const attributes={latitude:10,longitude:20,timestamp:Date.now()/1000,
+    passes:[{start:future,end,max_elevation:30,sky_path:[]}],
+    ground_track:[{latitude:10,longitude:20,time:future},{latitude:11,longitude:21,time:end}]};
+  const hass=makeHass({"sensor.astronomy_space_suite_iss_position":makeState("10,20",attributes)});
+  for(const [show_next_pass,show_ground_track] of [[true,true],[false,true],[true,false],[false,false],[true,true]]) {
+    card.setConfig({show_map:false,show_next_pass,show_ground_track});
+    card.hass=hass;
+    assert.equal(host.innerHTML.includes("Next pass"),show_next_pass);
+    assert.equal(host.innerHTML.includes("Predicted ground track"),show_ground_track);
+    assert.equal(host.hidden,!show_next_pass&&!show_ground_track);
+  }
+  card.setConfig({show_map:false,show_next_pass:false});
+  card.hass=makeHass({"sensor.astronomy_space_suite_iss_position":makeState("10,20",{...attributes,passes:[]})});
+  assert.doesNotMatch(host.innerHTML,/No passes above/);
+});
+
+test("satellite selector clears in ISS mode and survives a rebuilt host", async () => {
+  const card=new bindings.IssTrackerCard();
+  const makeHost=()=>({innerHTML:"",querySelector(){return {addEventListener(){}};}});
+  let selector=makeHost();
+  card.shadowRoot.querySelector=id=>id===".iss-selector"?selector:null;
+  const hass=makeHass({"sensor.astronomy_space_suite_iss_position":makeState("10,20",{latitude:10,longitude:20})});
+  card.setConfig({show_map:false,mode:"satellites"});
+  card.hass=hass;
+  assert.match(selector.innerHTML,/Select satellite/);
+  selector=makeHost();
+  await card._render();
+  assert.match(selector.innerHTML,/Select satellite/);
+  card.setConfig({show_map:false,mode:"iss"});
+  card.hass=hass;
+  assert.equal(selector.innerHTML,"");
+});
+
+test("satellite editor migrates lists and supports bounded add/remove controls", () => {
+  const editor=new bindings.IssTrackerCardEditor();
+  const fields=new Map();
+  editor.shadowRoot.getElementById=id=>{
+    if(!fields.has(id)) fields.set(id,{listeners:{},addEventListener(type,handler){this.listeners[type]=handler;},querySelectorAll(){return [];}});
+    return fields.get(id);
+  };
+  const events=[];
+  editor.dispatchEvent=event=>events.push(event);
+  const states=Object.fromEntries(Array.from({length:9},(_,i)=>[
+    `sensor.satellite_${i}`,stateObject(`sensor.satellite_${i}`,"10,20",{norad_id:100+i,friendly_name:`Satellite ${i}`})
+  ]));
+  editor.setConfig({satellite_entities:"sensor.satellite_0, sensor.satellite_0"});
+  editor.hass=makeHass(states);
+  assert.deepEqual(editor._config.satellite_entities,["sensor.satellite_0"]);
+  assert.doesNotMatch(editor.shadowRoot.innerHTML,/comma separated/);
+  assert.match(editor.shadowRoot.innerHTML,/ha-entity-picker id="satellite_to_add"/);
+  assert.match(editor.shadowRoot.innerHTML,/Show next pass|Show predicted ground path/);
+  const picker=fields.get("satellite_to_add");
+  const initialFilter=picker.entityFilter;
+  editor._syncSatellites();
+  assert.equal(picker.entityFilter,initialFilter);
+  assert.equal(picker.entityFilter(states["sensor.satellite_0"]),false);
+  assert.equal(picker.entityFilter(states["sensor.satellite_1"]),true);
+  picker.listeners["value-changed"]({detail:{value:"sensor.satellite_1"}});
+  fields.get("add_satellite").listeners.click();
+  assert.deepEqual(editor._config.satellite_entities,["sensor.satellite_0","sensor.satellite_1"]);
+  assert.equal(picker.value,"");
+  assert.equal(events.at(-1).detail.config.satellite_entities.length,2);
+  assert.notEqual(picker.entityFilter,initialFilter);
+  assert.equal(picker.entityFilter(states["sensor.satellite_1"]),false);
+  for(let i=2;i<9;i++) {
+    picker.listeners["value-changed"]({detail:{value:`sensor.satellite_${i}`}});
+    fields.get("add_satellite").listeners.click();
+  }
+  assert.equal(editor._config.satellite_entities.length,7);
+  assert.equal(picker.disabled,true);
+  assert.equal(fields.get("add_satellite").disabled,true);
+  editor._removeSatellite("sensor.satellite_0");
+  assert.equal(editor._config.satellite_entities.length,6);
+  assert.equal(picker.disabled,false);
+  assert.equal(picker.entityFilter(states["sensor.satellite_0"]),true);
+  fields.get("show_next_pass").listeners.change({target:{checked:false}});
+  fields.get("show_ground_track").listeners.change({target:{checked:false}});
+  assert.equal(events.at(-1).detail.config.show_next_pass,false);
+  assert.equal(events.at(-1).detail.config.show_ground_track,false);
 });

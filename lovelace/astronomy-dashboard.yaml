@@ -534,7 +534,11 @@ views:
             entity: sensor.astronomy_space_suite_iss_position
             title: Selected satellite passes
             mode: satellites
-            satellite_entities: sensor.astronomy_space_suite_satellite_20580,sensor.astronomy_space_suite_satellite_48274
+            satellite_entities:
+              - sensor.astronomy_space_suite_satellite_20580
+              - sensor.astronomy_space_suite_satellite_48274
+            show_next_pass: true
+            show_ground_track: true
             show_map: true
             show_trail: true
             show_stream_button: false

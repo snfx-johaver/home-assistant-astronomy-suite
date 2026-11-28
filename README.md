@@ -2,15 +2,42 @@
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=snfx-johaver&repository=home-assistant-astronomy-suite&category=integration)
 
-The most complete astronomy and space dashboard for Home Assistant. Yes, I know what the acronym spells — and no, I'm not changing it. The universe has a sense of humor, and so do I 🍑🚀
+**Your sky. Your location. Your next chance to look.**
 
-Fully isolated — does not modify any existing dashboards, integrations, or resources.
+Astronomy Space Suite brings observing conditions, sky events, the Moon,
+space weather, satellites and NASA imagery into Home Assistant.
+It adds its own entities and card resources without replacing your dashboards.
 
 <p align="center">
-  <img src="docs/images/dashboard-overview.webp" alt="Astronomy Space Suite dashboard showing the solar system orrery, night sky highlights, solar activity, and sky map" width="100%">
+  <img src="docs/images/dashboard-overview.webp" alt="Live Astronomy Space Suite dashboard on the author's Home Assistant" width="100%">
 </p>
 
-<p align="center"><sub>One dashboard for orbital positions, observing conditions, space weather, satellites, launches, and NASA imagery. Representative data shown.</sub></p>
+<p align="center"><sub>Real screenshots from the author's Home Assistant, captured on 28 November 2026. No sample data or mockups.</sub></p>
+
+## New in 2.0
+
+- **New card — Observation Planner:** see darkness, clouds and Moon interference
+  together, compare three observing styles, and find your best viewing window.
+- **Upgraded — Night Sky Highlights:** browse upcoming showers, seasons,
+  oppositions, elongations and close full Moons alongside existing eclipses.
+- **Upgraded — Lunar card:** check exact phase times, distance, apparent size,
+  the next rise/transit/set and a 24-hour altitude curve.
+- **Upgraded — Solar Activity:** follow NOAA forecasts, flare probabilities,
+  storm scales, local aurora guidance and monthly solar trends.
+- **Upgraded — ISS Tracker:** switch between selected spacecraft, see the next
+  pass and predicted ground path, and toggle those panels independently.
+  Add satellites with an entity dropdown and **Add** button; remove them one
+  at a time.
+- **New optional sensors:** observing score/status, best viewing window,
+  celestial events, space-weather outlook and selected satellite positions.
+
+**Upgrading from 1.x?** Update through HACS, restart Home Assistant, then refresh
+your browser. Existing entity IDs, card types, NASA keys and saved dashboards
+remain compatible. Comma-separated satellite card YAML still works.
+Enable the optional forecasts and satellites in the integration's **Configure**
+menu. They remain off by default.
+
+See [the full release notes](CHANGELOG.md#200---2026-11-28).
 
 ---
 
@@ -19,12 +46,12 @@ Fully isolated — does not modify any existing dashboards, integrations, or res
 ### 🛰️ Sensors (17+ NASA + 120+ Ephemeris + 121 Deep-Sky)
 | Sensor | Source | Auth |
 |--------|--------|------|
-| Astronomy Picture of the Day (APOD) | NASA | API key |
+| Astronomy Picture of the Day (APOD) | NASA Science | None |
 | Near Earth Objects (count, closest, fastest, largest) | NASA NeoWs | API key |
 | Coronal Mass Ejections (7-day) | NASA DONKI | API key |
 | Solar Flares (7-day) | NASA DONKI | API key |
 | Geomagnetic Storms (30-day) | NASA DONKI | API key |
-| Earth Events (EONET) | NASA | API key |
+| Earth Events (EONET) | NASA | None |
 | Tech Transfer Patents | NASA | API key |
 | Rocket Launch 1–5 | RocketLaunch.Live | Optional |
 | ISS Position (lat/lon) | Where The ISS At + CelesTrak/SGP4 fallback | None |
@@ -38,7 +65,7 @@ Fully isolated — does not modify any existing dashboards, integrations, or res
 ### 📷 Cameras (8)
 | Camera | Source | Auth |
 |--------|--------|------|
-| APOD Image | NASA | API key |
+| APOD Image | NASA Science | None |
 | EPIC Earth (full-disk natural color) | NASA | None |
 | GOES-16 Earth (Americas) | NOAA | None |
 | GOES-18 Earth (Pacific) | NOAA | None |
@@ -51,32 +78,32 @@ Fully isolated — does not modify any existing dashboards, integrations, or res
 All cards are prefixed **"ASS"** in the card picker for easy discovery.
 
 <p align="center">
-  <img src="docs/images/observing-dashboard.webp" alt="Astronomy Space Suite observing dashboard showing moon and planet visibility, a deep-sky object table, and a polar sky map" width="100%">
+  <img src="docs/images/observing-dashboard.webp" alt="Observation Planner with live darkness, cloud and Moon conditions from the author's Home Assistant" width="100%">
 </p>
 
-| Card | Bundle | Description |
-|------|--------|-------------|
-| `apod-card` | astronomy-cards.js | Astronomy Picture of the Day with metadata |
-| `neo-threat-card` | astronomy-cards.js | Near Earth Object tracker with threat levels |
-| `solar-activity-card` | astronomy-cards.js | CME/Flare/Storm monitor + KP gauge + live Sun |
-| `astro-horizon-card` | astronomy-cards.js | Sun arc horizon visualization |
-| `astro-lunar-card` | astronomy-cards.js | Moon phase visualization |
-| `solar-system-card` | astronomy-cards.js | Real-time heliocentric orrery (orbital mechanics) |
-| `rocket-launch-card` | astronomy-cards.js | Next 5 launches with countdown timers |
-| `iss-tracker-card` | astronomy-cards.js | Native Home Assistant map with ISS history trail + live stream |
-| `earth-observation-card` | astronomy-cards.js | Multi-source satellite imagery (EPIC, GOES, Himawari, Meteosat, SDO, SOHO) |
-| `night-sky-highlights-card` | astronomy-cards.js | Best visible planets tonight and locally visible solar/lunar eclipses |
-| `observation-planner-card` | astronomy-cards.js | Darkness, weather layers, observing quality and best viewing windows |
-| `night-sky-highlights-2-card` | deepsky-cards.js | Auto-detecting highlights tile grid (planets, DSO, NEO, ISS, KP, flares) |
-| `dso-tonight-table-card` | deepsky-cards.js | Sortable table of visible deep-sky objects |
-| `dso-yard-map-card` | deepsky-cards.js | Polar projection sky map (SVG) |
-| `dso-panorama-card` | deepsky-cards.js | 360° horizon strip panorama |
-| `dso-dome-card` | deepsky-cards.js | Interactive 3D sky dome (drag to rotate) |
+| Card | In 2.0 | What it helps you see |
+|------|--------|----------------------|
+| [Observation Planner](#ass-observation-planner) | **New** | Conditions, observing styles and the best clear window |
+| [Night Sky Highlights](#ass-night-sky-highlights) | **Upgraded** | Tonight's planets, upcoming events and local eclipses |
+| [Lunar](#ass-lunar-card) | **Upgraded** | Moon phase, distance, altitude and next viewing times |
+| [Solar Activity](#ass-solar-activity-card) | **Upgraded** | Live Sun, storms, NOAA forecasts and aurora guidance |
+| [ISS Tracker / selected satellites](#ass-iss-tracker-card) | **Upgraded** | Live position, history, next pass and predicted path |
+| [APOD](#ass-apod-card) | Existing | NASA's picture of the day and its story |
+| [NEO Threat](#ass-neo-threat-card) | Existing | Today's asteroid close approaches |
+| [Sun Horizon](#ass-sun-horizon-card) | Existing | The Sun's daily arc and daylight |
+| [Solar System](#ass-solar-system-card) | Existing | Calculated positions of all eight planets |
+| [Rocket Launches](#ass-rocket-launch-card) | Existing | Upcoming missions and countdowns |
+| [Earth Observation](#ass-earth-observation-card) | Existing | Earth and Sun imagery from several spacecraft |
+| [Night Sky Highlights 2](#ass-night-sky-highlights-2-card) | Existing | Compact, auto-detected sky and space highlights |
+| [Deep Sky Tonight](#ass-deep-sky-tonight-table) | Existing | Sortable targets for tonight |
+| [Sky Map](#ass-sky-map-polar-projection) | Existing | Where objects sit above your horizon |
+| [Horizon Panorama](#ass-horizon-panorama) | Existing | The sky around you in one 360° strip |
+| [3D Sky Dome](#ass-3d-sky-dome) | Existing | A rotatable dome of the local sky |
 
 ### 🛡️ Isolation Guarantees
 - ✅ All entity IDs namespaced under `astronomy_space_suite_` / `nasa_astronomy_`
 - ✅ Custom cards use unique Shadow DOM elements (no global CSS)
-- ✅ Does NOT modify any existing dashboards or resources
+- ✅ Does not replace other dashboards or unrelated resources
 - ✅ Cards JS auto-deployed and auto-registered on setup
 - ✅ Separate integration domain — no shared state
 
@@ -106,17 +133,11 @@ All cards are prefixed **"ASS"** in the card picker for easy discovery.
 
 No manual file copying. No YAML editing. Just install, restart, configure.
 
-### Private observing-intelligence preview
+### Set up the new observing features
 
-**Find your next clear window, see what is worth watching, and plan satellite
-passes from home.** This unreleased expansion retains version **1.19.1**;
-install the preview only on your own Home Assistant for evaluation. Do not
-merge or run a release until the private rollout is approved.
-
-Night Sky Highlights now includes an event ribbon. The existing Moon, Solar
-Activity and ISS cards gain intelligence without changing their card names.
-The new **Observation Planner** joins the Observing view; it does not replace
-Best Tonight, the horizon, sky maps or any existing eclipse sensor.
+Find your next clear window, see what is worth watching, and plan satellite
+passes from home. Version **2.0.0** extends the existing cards rather than
+replacing Best Tonight, the horizon, sky maps or eclipse sensors.
 
 In **Settings → Devices & Services → Astronomy Space Suite → Configure**:
 enable **Observing conditions**, **Space-weather forecast**, or **Satellite
@@ -204,13 +225,24 @@ there is no default constellation or browser-side position API.
 type: custom:iss-tracker-card
 entity: sensor.astronomy_space_suite_iss_position
 mode: satellites # default: iss
-satellite_entities: sensor.astronomy_space_suite_satellite_20580,sensor.astronomy_space_suite_satellite_48274
+satellite_entities:
+  - sensor.astronomy_space_suite_satellite_20580
+  - sensor.astronomy_space_suite_satellite_48274
+show_next_pass: true
+show_ground_track: true
 show_stream_button: false
 ```
 
 The existing native map, history and resize behavior are preserved. The
 selected satellite's next pass is drawn in a north-up horizon plot, with a
 bounded predicted ground track using the bundled map.
+Toggle these independently with `show_next_pass` and `show_ground_track`;
+both default to enabled. The editor provides a satellite entity dropdown,
+an **Add** button and removable selections, with eight spacecraft maximum
+including the primary ISS entity. Existing comma-separated YAML remains supported.
+
+<details>
+<summary>Sensor reference, scoring and prediction limits</summary>
 
 #### Entities and accuracy
 
@@ -296,6 +328,8 @@ No external project source was copied. Local calculations use the existing
 MIT-licensed Astronomy Engine and SGP4 dependencies; meteor-calendar data and
 provider documentation are attributed above.
 
+</details>
+
 ### Manual Installation (Advanced)
 
 If you don't use HACS:
@@ -312,7 +346,77 @@ The integration handles everything else (card deployment + resource registration
 
 All cards are configurable via the visual editor (no YAML needed). Just add a card and search for "ASS".
 
+### ASS Observation Planner
+
+**New in 2.0.** Choose stargazing, deep-sky viewing or astrophotography and
+compare the next 24–48 hours. The ribbon combines darkness, cloud layers,
+estimated seeing/clarity and Moon interference. A highlighted window shows
+when conditions look best, with up to five existing Best Tonight targets and
+their peak times. Seeing and quality are estimates, not measurements.
+
+Enable **Observing conditions** in integration options. A narrow card keeps
+the timeline scrollable instead of squeezing its labels.
+
+```yaml
+type: custom:observation-planner-card
+entity: sensor.astronomy_space_suite_observing_score
+mode: stargazing # deep_sky or astrophotography
+hours: 48
+show_targets: true
+```
+
+### ASS Night Sky Highlights
+
+**Upgraded in 2.0.** See which planets deserve attention tonight, then browse
+upcoming showers, seasons, oppositions, elongations and close full Moons.
+Existing eclipse illustrations show local visibility and peak times.
+Filter the event ribbon or expand eclipse details without leaving the card.
+
+Local calculations use your ephemeris location. Meteor rates are idealised;
+weather and obstructions can still affect what you see.
+
+```yaml
+type: custom:night-sky-highlights-card
+events_entity: sensor.astronomy_space_suite_next_celestial_event
+show_events: true
+show_eclipses: true
+```
+
+### ASS Sun Horizon Card
+
+Follow the Sun's daily arc, sunrise, solar noon and sunset in one horizon
+view. It uses Home Assistant's built-in Sun entity. Set a title in the editor
+and use the same optional glass appearance as the other suite cards.
+
+```yaml
+type: custom:astro-horizon-card
+sun_entity: sun.sun
+title: Sun Horizon
+```
+
+### ASS Lunar Card
+
+**Upgraded in 2.0.** See the current Moon phase and illumination, the next
+four phase times, distance, age and apparent size. Its altitude curve helps
+you plan around Moon rise, transit and set; the distance gauge marks the
+near/far ends of the displayed range.
+
+Use the suite's illumination sensor for the new calculations. The existing
+Home Assistant Moon integration remains optional. Dates and times follow
+your Home Assistant time zone and 12/24-hour preference.
+
+```yaml
+type: custom:astro-lunar-card
+intelligence_entity: sensor.nasa_astronomy_ephemeris_moon_illumination_pct
+moon_entity: sensor.moon_phase # optional
+```
+
 ### ASS APOD Card
+
+See NASA's picture or video of the day, its title and the story behind it.
+Use the editor to show or hide the explanation and copyright credit.
+Video entries link to the original media.
+
 ```yaml
 type: custom:apod-card
 entity: sensor.astronomy_space_suite_apod
@@ -321,6 +425,11 @@ show_copyright: true
 ```
 
 ### ASS NEO Threat Card
+
+Compare today's asteroid flybys by distance, size or speed. The card's NASA
+hazard flag is **not an impact prediction**. Choose the number of rows and
+sort order, or show only objects carrying that flag.
+
 ```yaml
 type: custom:neo-threat-card
 entity: sensor.astronomy_space_suite_neo_count_today
@@ -340,24 +449,41 @@ or enable `show_hazardous_only` to filter before sorting and limiting the list.
 Counts and largest/fastest/closest statistics cover the full filtered day's
 feed, not just the visible rows.
 
-"Potentially hazardous" is NASA's classification based on orbital proximity
-and estimated size, **not an impact prediction** or a ranking of today's
-flybys. A larger or closer object need not carry that flag, and objects
-approaching on other dates are outside this feed. The default card layout
-uses two statistic columns on narrow cards and four when space permits.
+NASA's flag reflects orbital proximity and estimated size, not today's flyby
+ranking. The layout uses two statistic columns on narrow cards and four when
+space permits.
 
 ### ASS Solar Activity Card
+
+**Upgraded in 2.0.** See recent flares, solar eruptions and geomagnetic storms
+beside live Sun images. The optional NOAA outlook adds recent/forecast Kp,
+flare and radiation probabilities, storm scales, local aurora guidance and a
+monthly sunspot/radio-flux chart. Unknown viewing conditions stay unknown.
+Choose which activity sections and Sun images to show in the editor.
+
+![Live NOAA outlook and solar activity on the author's Home Assistant](docs/images/live-space-weather.webp)
+
 ```yaml
 type: custom:solar-activity-card
 cme_entity: sensor.astronomy_space_suite_coronal_mass_ejections
 flare_entity: sensor.astronomy_space_suite_solar_flares
 storm_entity: sensor.astronomy_space_suite_geomagnetic_storms
 kp_entity: sensor.astronomy_space_suite_planetary_kp_index
+forecast_entity: sensor.astronomy_space_suite_space_weather_forecast
+observing_entity: sensor.astronomy_space_suite_observing_score
 sdo_entity: camera.astronomy_space_suite_sdo_sun
 soho_entity: camera.astronomy_space_suite_soho_sun
 ```
 
 ### ASS Solar System Card
+
+Explore the Sun and all eight planets in a calculated, interactive orrery.
+Toggle planets and orbit lines, and zoom to inspect the inner system.
+Displayed AU distances remain calculated values even when orbit spacing is
+compressed.
+
+![Live solar-system orrery on the author's Home Assistant](docs/images/live-solar-system.webp)
+
 ```yaml
 type: custom:solar-system-card
 title: Solar System
@@ -375,6 +501,11 @@ square-root compression so the inner planets remain readable. The card labels
 this **not to scale**; AU values remain actual calculated heliocentric distances.
 
 ### ASS Rocket Launch Card
+
+Follow the next five launch missions with countdowns, providers, pads and
+available weather/media links. Choose how many missions to show and whether
+to include countdowns, weather and tags. Unannounced times stay TBD.
+
 ```yaml
 type: custom:rocket-launch-card
 entity_prefix: sensor.astronomy_space_suite_rocket_launch
@@ -383,11 +514,28 @@ show_countdown: true
 ```
 
 ### ASS ISS Tracker Card
+
+**Upgraded in 2.0.** Track the ISS on Home Assistant's native map, keep its
+history trail, or switch to selected spacecraft such as Hubble and Tiangong.
+The north-up pass plot shows where to look; the predicted ground path shows
+where the spacecraft is headed. Neither guarantees naked-eye visibility.
+
+In the editor, choose **Selected satellites**, pick an available satellite,
+then press **Add**. Remove a selection with its close button. The primary ISS
+entity counts toward the eight-spacecraft limit. Toggle **Show next pass**
+and **Show predicted ground path** separately from the map and history trail.
+
+![Live ISS pass and predicted ground path on the author's Home Assistant](docs/images/live-satellites.webp)
+
+![Satellite dropdown, Add button and removable selections in the live editor](docs/images/live-satellite-editor.webp)
+
 ```yaml
 type: custom:iss-tracker-card
 entity: sensor.astronomy_space_suite_iss_position
 show_map: true
 show_trail: true
+show_next_pass: true
+show_ground_track: true
 trail_hours: 6
 map_zoom: 0
 show_stream_button: true
@@ -400,6 +548,12 @@ dashboards keep their saved settings; enable `show_trail` on the live card (or
 import the bundled dashboard template) to display the history trail.
 
 ### ASS Earth Observation Card
+
+Switch between full-disc Earth images from EPIC, GOES, Himawari and Meteosat,
+or the Sun from SDO and SOHO. Choose a starting view and which sources to
+include. Images retain their original proportions; cached frames keep a
+temporary source outage from blanking the card.
+
 ```yaml
 type: custom:earth-observation-card
 default_view: goes18 # epic, goes, goes18, himawari, meteosat, sdo, or soho
@@ -413,6 +567,12 @@ soho_entity: camera.astronomy_space_suite_soho_sun
 ```
 
 ### ASS Night Sky Highlights 2 Card
+
+Use this compact tile grid for a quick look at visible planets, the best
+deep-sky target, asteroid flybys, the ISS and solar activity. It discovers
+the suite's entities automatically. This existing card is separate from the
+upgraded event-focused Night Sky Highlights card.
+
 ```yaml
 type: custom:night-sky-highlights-2-card
 title: Night Sky Highlights 2
@@ -420,6 +580,12 @@ title: Night Sky Highlights 2
 No entity configuration needed — auto-detects all Astronomy Space Suite sensors.
 
 ### ASS Deep Sky Tonight Table
+
+Compare visible galaxies, nebulae and star clusters. Sort by viewing score,
+brightness or altitude, set a magnitude limit, and hide the magnitude column
+when you want a simpler list. Targets come from your configured deep-sky
+catalogue.
+
 ```yaml
 type: custom:dso-tonight-table-card
 title: Deep Sky Tonight
@@ -441,6 +607,11 @@ can customize the global glass treatment with `--astronomy-card-background`,
 `--astronomy-card-box-shadow`.
 
 ### ASS Sky Map (Polar Projection)
+
+See compass direction and altitude together on a north-up sky map. Object
+labels stay readable when targets are close together. An optional dark or
+satellite basemap can give the horizon plot local context.
+
 ```yaml
 type: custom:dso-yard-map-card
 title: Sky Map
@@ -459,12 +630,23 @@ longitude, and zoom values are clamped to valid Web Mercator tile limits, and
 no API key is exposed or required.
 
 ### ASS Horizon Panorama
+
+Scan the full horizon from north through east, south and west. This 360°
+strip places visible targets by direction and altitude, with labels moved
+apart when they would overlap. It uses the same local targets as the other
+deep-sky views.
+
 ```yaml
 type: custom:dso-panorama-card
 title: Horizon Panorama
 ```
 
 ### ASS 3D Sky Dome
+
+Drag to rotate the sky above your location and inspect planets and deep-sky
+objects in context. The dome is an interactive view of calculated positions,
+not a separate target catalogue.
+
 ```yaml
 type: custom:dso-dome-card
 title: 3D Sky Dome
@@ -487,17 +669,16 @@ optional forecast/satellite entities:
 | Platform | Entity count | Dashboard handling |
 |----------|-------------:|--------------------|
 | Core NASA/space sensors | 17 | Summary and topic views plus Entity Coverage |
-| Cameras | 7 | APOD, Earth observation, and live Sun presentations |
+| Cameras | 8 | APOD, Earth observation, and live Sun presentations |
 | Ephemeris sensors | 123 | Observing, Solar System, and Entity Coverage |
 | Deep-sky sensors | 121 | Dynamic sky cards plus explicit Entity Coverage |
 | Update entities | 0 | The integration does not provide an update platform |
 
 Ephemeris bodies and deep-sky objects are configurable. If one is disabled, its
 standard entity row shows unavailable while the custom cards omit missing data,
-so the dashboard remains valid. The Horizon and Lunar cards retain their
-documented optional dependencies on Home Assistant's built-in `sun.sun` and
-`sensor.moon_phase`; all Astronomy Suite entity IDs in the example are derived
-from entities created by this integration.
+so the dashboard remains valid. The Horizon card uses Home Assistant's built-in `sun.sun`. The Lunar card can
+use `sensor.moon_phase` or the suite's illumination entity. All Astronomy Suite
+entity IDs in the example come from this integration.
 
 ---
 
@@ -513,13 +694,13 @@ home-assistant-astronomy-suite/
 │   ├── sensor.py              # 17+ sensor entities
 │   ├── sensor_ephemeris.py    # 120+ local ephemeris sensors
 │   ├── sensor_deepsky.py      # 121 deep-sky object sensors
-│   ├── camera.py              # 7 camera entities
+│   ├── camera.py              # 8 camera entities
 │   ├── const.py               # URLs and constants
 │   ├── strings.json           # UI strings
 │   ├── astronomy-cards.js     # Main card bundle (auto-deployed to www/)
 │   ├── deepsky-cards.js       # Deep-sky card bundle (auto-deployed to www/)
 │   ├── world-map.png          # ISS tracker base map
-│   ├── providers/             # Ephemeris calculation engine
+│   ├── providers/             # Astronomy, weather, NOAA and satellite data
 │   └── translations/en.json   # English translations
 ├── www/community/astronomy-cards/
 │   ├── astronomy-cards.js     # Card source (development copy)
@@ -552,8 +733,8 @@ home-assistant-astronomy-suite/
 | Deep-Sky Objects | Local calculation (no API) | None | 5 min |
 | Ephemeris | Local calculation (no API) | None | Configurable |
 
-Ephemeris coordinates use simplified local calculations, not a precision
-observatory ephemeris. Sun and planetary coordinates are expressed at the
+Sky positions are calculated locally. They are intended for observing plans,
+not precision telescope control. Sun and planetary coordinates are expressed at the
 equinox of date; lunar coordinates are already of date. Planetary visibility
 requires the object above the horizon and the Sun below -12 degrees. Windows
 are UTC clock times; an end earlier than the start means the window crosses
@@ -585,12 +766,12 @@ provider fails.
 
 ## 📋 Required Home Assistant Integrations
 
-The following built-in HA integrations are recommended for full dashboard functionality:
+These built-in integrations add context to the example dashboard:
 
 | Integration | Purpose | Link |
 |-------------|---------|------|
 | **Sun** | Sun position for horizon card | [Sun integration](https://www.home-assistant.io/integrations/sun/) |
-| **Moon** | Moon phase data for lunar card | [Moon integration](https://www.home-assistant.io/integrations/moon/) |
+| **Moon** | Optional phase source; suite lunar intelligence works without it | [Moon integration](https://www.home-assistant.io/integrations/moon/) |
 | **Season** | Season sensor for dashboard context | [Season integration](https://www.home-assistant.io/integrations/season/) |
 
 Optional but recommended:
@@ -665,7 +846,7 @@ python -c "import http.server; http.server.SimpleHTTPRequestHandler.extensions_m
 ```
 
 Open `http://127.0.0.1:18437/tests/card-performance.html` and select **Run
-benchmark**. It covers all 15 cards and editors with 10,000 unrelated entities
+benchmark**. It covers all 16 cards and editors with 10,000 unrelated entities
 and 100 deep-sky objects, measuring initial render, unrelated updates, editor
 config echoes, and picker preview work. This synthetic browser test does not
 include Home Assistant's frontend, real entity-picker costs, or network loading.
@@ -676,9 +857,13 @@ bundles for comparison.
 - `/local/community/astronomy-cards/astronomy-cards.js` (module)
 - `/local/community/astronomy-cards/deepsky-cards.js` (module)
 
-**Integration not loading?** → Check HA logs. Most common issue is NASA API returning 503 (temporary outage).
+**Integration not loading?** Check the Home Assistant logs for the failing
+service or setup step. A temporary source outage does not mean all features
+are unavailable.
 
-**Sensors show "unavailable"?** → Data sources may be temporarily down. The integration retries every 10 minutes.
+**Sensors unavailable?** Check that the feature is enabled in **Configure**.
+If a source is temporarily offline, the integration retries at that feature's
+normal interval and uses a valid cached result where available.
 
 **Deep-sky sensors unavailable?** → Reconfigure the integration (Settings → Devices & Services → Astronomy Space Suite → Configure) and ensure "Deep-Sky Objects" is enabled.
 
@@ -690,88 +875,6 @@ MIT
 
 ---
 
-## 📋 Changelog
+## Release history
 
-### v1.16.1
-- **FIX: APOD migration** — reads APOD from NASA Science's replacement endpoint and maps its new payload back to the integration's existing sensor and card fields
-- **Correct APOD media** — uses NASA's original rollover image instead of the temporary `apod.nasa.gov → science.nasa.gov/apod` notice, and extracts direct media URLs for video entries
-- **Updated presentation** — adds dashboard screenshots and points the data-source documentation at the current NASA Science service
-
-### v1.16.0
-- **NEW: Meteosat-12 Europe/Africa camera** — adds EUMETSAT MTG full-disc GeoColour RGB imagery with the NASA Black Marble background and `EUMETSAT / NASA` attribution
-- **Resilient image delivery** — refreshes asynchronously every 10 minutes with a 25-second timeout, validates PNG responses, coalesces concurrent first loads, and retains the last successful frame during upstream failures
-- **Earth Observation card** — adds a configurable Meteosat tab, editor/default entity support, camera-proxy delivery, and a square black `object-fit: contain` full-disc presentation
-- **Comprehensive dashboard and tests** — includes direct Meteosat entity coverage plus regression checks for metadata, WMS projection parameters, fallback/concurrency behavior, malformed responses, card rendering, bundle identity, and release metadata
-
-### v1.15.0
-- **FEATURE: Sky Map satellite basemap** — the optional house-map overlay now supports `map_style: satellite` using keyless Esri World Imagery, while `dark` remains the default for backward compatibility
-- **Attribution and validation** — enabled map overlays display provider attribution, and latitude, longitude, zoom, and generated tile indices are bounded to valid Web Mercator ranges
-- **Comprehensive example dashboard** — rebuilt the isolated YAML dashboard around the customized live NASA dashboard's polished overview-and-drill-down structure, with responsive sections across eight logical views
-- **Complete card and entity coverage** — the example now includes all 15 custom cards (including Sky Map and 3D Sky Dome) and all 268 integration entities, with an explicit diagnostic coverage view for configurable ephemeris and deep-sky entities
-- **Dashboard regression tests** — added source-derived checks for YAML validity, custom card representation, exact entity coverage, and unknown entity references
-
-### v1.10.4
-- **FIX: Solar Activity Monitor** — the "Live Sun" thumbnail grid forced a 4:3 box around SDO/SOHO square full-disc imagery with `object-fit: cover`, slicing roughly 25% off the top and bottom of the Sun; the tiles now size to the image. This is the same defect fixed for the Earth Observation card in v1.10.3 — that sweep corrected the Earth frame but missed this second instance
-- **Internal** — added a class-level regression test asserting that no disc-image rule forces a fixed aspect ratio, so this cannot recur a third time. `.apod-media` is deliberately excluded and covered by its own test: APOD is arbitrary photography rather than a disc on a black field, so cropping to fill the hero area is a design choice, not the same defect
-
-### v1.10.3
-- **FIX: Night Sky Highlights 2** — Best DSO tile rendered the literal `[object Object]`; it now reads `top_objects[0].name`, and the score badge reads `top_objects[0].score` instead of a non-existent top-level `score` attribute
-- **FIX: Tonight Table** — object names were prefixed with the device name ("Astronomy Space Suite M31"); deep-sky sensors now expose a dedicated `object_name` attribute that the cards read instead of parsing `friendly_name`
-- **FIX: Rocket Launch Card** — showed impossible dates (May 2001, Jan 2035). The card fed the entity state (a mission name such as `EOS-05 (ISRO)`) into `new Date()`, which V8's lenient parser happily turned into a real date. `parseDate()` now rejects free-form text, and the card reads the published `t0`/`win_open` window and falls back to a TBD state
-- **FIX: Rocket Launch Card** — "Location TBD" on every entry: the card read `pad_name`/`location_name` but the sensor only published `launch_pad`. The sensor now exposes `pad_name`, `location_name`, `t0`, `win_open` and `win_close`
-- **FIX: Rocket Launch Card** — weather showed a unit-less "Temp: 79"; temperature and wind now carry units and follow the instance's unit system
-- **FIX: Sky Panorama / 3D Dome / Sky Map** — labels of angularly close objects (NGC 869/884, M81/82, NGC 6992/M27) overlapped into unreadable text; labels are now nudged apart with a leader line back to their marker
-- **FIX: Earth Observation Card** — the image frame forced a 16:9 box around square full-disc imagery, cropping the disc and leaving a large empty band; the frame now sizes to its content
-- **FIX: Timestamp parsing** — epoch values in seconds (ISS) are no longer interpreted as milliseconds
-- **Internal** — card bundles in `custom_components/` and `www/` re-synced (the `www/` copy still carried pre-rename entity IDs); `scripts/bump_version.py` patterns repaired after the bundle rename and extended to both copies; added a headless `node --test` suite covering all of the above
-
-### v1.10.1
-- **FIX: Card picker previews** — corrected default entity IDs in all card `getStubConfig()` methods
-- **FIX: Night Sky Highlights 2** — now auto-detects sensors (no manual entity config needed)
-- **FIX: Deepsky cards not loading** — removed duplicate custom element registration conflict
-- **README** — updated to reflect 15 cards, 258+ entities, deep-sky feature
-
-### v1.10.0 / v1.9.1
-- **NEW: Deep-Sky Objects** — 30-object curated DSO catalog (Messier/NGC targets)
-- **NEW: 121 deep-sky sensors** — altitude, azimuth, transit time, visibility per object + Best Tonight summary
-- **NEW: 5 deep-sky cards** — Night Sky Highlights 2, Tonight Table, Sky Map, Panorama, 3D Dome
-- **NEW: Config flow step 3** — Deep-Sky Objects (enable/disable, min altitude, max objects)
-- All calculations done locally — no API key needed
-- Resolves [Issue #2](https://github.com/snfx-johaver/home-assistant-astronomy-suite/issues/2)
-
-### v1.8.1
-- **ISS Card**: Fixed "last updated" showing 1970 date (Unix timestamp conversion)
-- **ISS Card**: Added orbital path line connecting trail points on the map
-- **Night Sky Highlights Card**: Removed dark background — matches other cards' style
-- **Night Sky Highlights Card**: Removed twilight phase section (cleaner UI)
-- **Night Sky Highlights Card**: Card title now editable via UI editor
-- **Ephemeris**: Fixed Neptune sensors showing unavailable (throttle was too low)
-- **Ephemeris**: All sensors now grouped under "Astronomy Space Suite" device
-- **Ephemeris**: Fixed time sensors causing ValueError (removed numeric units from time fields)
-- **Ephemeris**: Fixed entity_id property error preventing sensor registration
-
-### v1.8.0
-- **NEW: OpenAstronomy Ephemeris Provider** — local planetary position calculations (VSOP87/Meeus)
-- **NEW: Night Sky Highlights Card** — shows best visible objects tonight
-- **NEW: 120+ ephemeris sensors** — Sun, Moon, Mercury through Neptune (altitude, azimuth, RA, dec, rise/set, visibility)
-- **NEW: Sky condition sensors** — twilight phase, day/night length, sidereal time, Julian date
-- Options flow with API Keys + Ephemeris configuration
-- All new features enabled by default on fresh install
-- Fully backward-compatible — no existing sensors affected
-
-### v1.7.7
-- All cards: title editable through UI editor
-- Horizon card: full-width SVG, improved time label layout
-- APOD card: localStorage caching, never shows empty
-
-### v1.7.6
-- Fixed aggressive browser caching with `?v=VERSION` cache-bust on resource URL
-
-### v1.7.5
-- NEO card: 4th stat "Largest" with colored icons
-- Solar Activity card: fixed SDO/SOHO image flickering
-- APOD card: state hash check to prevent unnecessary re-renders
-
-### v1.7.4
-- Solar System card: per-planet toggles, zoom button, all planet stats
-- Horizon card: visible Dawn/Noon/Dusk labels, configurable title
+See [CHANGELOG.md](CHANGELOG.md) for the complete release history.

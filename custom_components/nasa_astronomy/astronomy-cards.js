@@ -1,5 +1,5 @@
 /**
- * Astronomy Space Suite Cards v1.19.1
+ * Astronomy Space Suite Cards v2.0.0
  * Pre-built Astronomy Space Suite bundle for Home Assistant Lovelace.
  *
  * Cards:
@@ -211,7 +211,7 @@ const EDITOR_STYLES = `
 `;
 
 const DOCS_URL = "https://github.com/snfx-johaver/home-assistant-astronomy-suite";
-const VERSION = "1.19.1";
+const VERSION = "2.0.0";
 const DAY_MS = 86400000;
 const J2000 = 2451545.0;
 
@@ -2372,6 +2372,11 @@ class RocketLaunchCard extends HTMLElement {
   getCardSize() { return 5; }
 }
 
+function satelliteEntityIds(value) {
+  const values = Array.isArray(value) ? value : String(value || "").split(",");
+  return [...new Set(values.map(id => String(id).trim()).filter(id => /^sensor\.[a-z0-9_]+$/.test(id)))];
+}
+
 class IssTrackerCardEditor extends AstroEditorBase {
   setConfig(config) {
     super.setConfig({
@@ -2380,26 +2385,47 @@ class IssTrackerCardEditor extends AstroEditorBase {
       stream_url: "https://www.youtube.com/nasa/live",
       show_map: true,
       show_trail: true,
+      show_next_pass: true,
+      show_ground_track: true,
       show_stream_button: true,
       map_zoom: 0,
       trail_hours: 6,
       mode: "iss",
-      satellite_entities: "",
       ...config,
+      satellite_entities: satelliteEntityIds(config.satellite_entities),
     });
+  }
+
+  set hass(hass) {
+    super.hass = hass;
+    this._syncSatellites();
   }
 
   _editorTemplate() {
     return `
+      <style>
+        .satellite-add, .satellite-item { display: flex; align-items: center; gap: 8px; }
+        .satellite-add ha-entity-picker, .satellite-name { flex: 1; min-width: 0; }
+        .satellite-name { overflow-wrap: anywhere; }
+        .satellite-list { display: grid; gap: 8px; }
+        .satellite-item { padding: 8px 12px; border-radius: 12px; background: rgba(var(--rgb-primary-text-color, 0,0,0), 0.04); }
+        .satellite-remove { border: 0; background: transparent; color: var(--secondary-text-color); padding: 8px; cursor: pointer; border-radius: 8px; }
+        .satellite-remove:focus-visible { outline: 2px solid var(--primary-color); }
+        .satellite-help { color: var(--secondary-text-color); font-size: 0.75rem; }
+      </style>
       <ha-entity-picker id="entity" label="ISS position entity"></ha-entity-picker>
-      <div class="astro-input-wrap"><label for="mode">Tracker mode</label><select id="mode"><option value="iss">ISS</option><option value="satellites">Selected satellites</option></select></div>
-      <div class="astro-input-wrap"><label for="satellite_entities">Satellite entity IDs (comma separated, maximum 8)</label><input id="satellite_entities" type="text"/></div>
+      <div class="astro-input-wrap"><label for="mode">Tracker mode</label><select class="native-select" id="mode"><option value="iss">ISS</option><option value="satellites">Selected satellites</option></select></div>
+      <div class="satellite-add"><ha-entity-picker id="satellite_to_add" label="Add satellite"></ha-entity-picker><ha-button id="add_satellite" disabled>Add</ha-button></div>
+      <div class="satellite-list" id="satellite_list"></div>
+      <div class="satellite-help">Up to 8 spacecraft, including the ISS position entity. Enable satellites in integration options to make them available here.</div>
       <div class="astro-input-wrap"><label for="title">Card title</label><input type="text" id="title" placeholder="Leave empty for default" /></div>
       <div class="astro-input-wrap"><label for="stream_url">ISS livestream URL</label><input type="text" id="stream_url" /></div>
       <div class="astro-input-wrap"><label for="map_zoom">Map zoom level (0-18)</label><input type="number" id="map_zoom" min="0" max="18" /></div>
       <div class="astro-input-wrap"><label for="trail_hours">Trail history (hours)</label><input type="number" id="trail_hours" min="1" max="24" /></div>
       <label class="switch-row"><span>Show map</span><ha-switch id="show_map"></ha-switch></label>
       <label class="switch-row"><span>Show trail</span><ha-switch id="show_trail"></ha-switch></label>
+      <label class="switch-row"><span>Show predicted ground path</span><ha-switch id="show_ground_track"></ha-switch></label>
+      <label class="switch-row"><span>Show next pass</span><ha-switch id="show_next_pass"></ha-switch></label>
       <label class="switch-row"><span>Show stream button</span><ha-switch id="show_stream_button"></ha-switch></label>
     `;
   }
@@ -2407,24 +2433,82 @@ class IssTrackerCardEditor extends AstroEditorBase {
   _setupListeners() {
     this._bindPicker("entity", "entity");
     this._bindSelect("mode", "mode");
-    this._bindText("satellite_entities", "satellite_entities", value=>value.trim());
+    this.shadowRoot.getElementById("satellite_to_add")?.addEventListener("value-changed", event => {
+      this._pendingSatellite = event.detail.value || "";
+      this._syncSatellites();
+    });
+    this.shadowRoot.getElementById("add_satellite")?.addEventListener("click", () => this._addSatellite());
     this._bindText("title", "title", (value) => value.trim());
     this._bindText("stream_url", "stream_url", (value) => value.trim());
     this._bindText("map_zoom", "map_zoom", (value) => clamp(parseInt(value, 10) || 0, 0, 18));
     this._bindText("trail_hours", "trail_hours", (value) => clamp(parseInt(value, 10) || 6, 1, 24));
-    ["show_map", "show_trail", "show_stream_button"].forEach((key) => this._bindSwitch(key, key));
+    ["show_map", "show_trail", "show_ground_track", "show_next_pass", "show_stream_button"].forEach((key) => this._bindSwitch(key, key));
+  }
+
+  _canAddSatellite() {
+    const selected = satelliteEntityIds(this._config.satellite_entities);
+    return satelliteEntityIds(this._pendingSatellite)[0] === this._pendingSatellite &&
+      Boolean(getState(this._hass, this._pendingSatellite)?.attributes?.norad_id) &&
+      this._pendingSatellite !== this._config.entity && !selected.includes(this._pendingSatellite) &&
+      new Set([this._config.entity, ...selected]).size < 8;
+  }
+
+  _addSatellite() {
+    if (!this._canAddSatellite()) return;
+    this._setValue("satellite_entities", [...satelliteEntityIds(this._config.satellite_entities), this._pendingSatellite]);
+    this._pendingSatellite = "";
+    this._syncSatellites();
+  }
+
+  _removeSatellite(id) {
+    this._setValue("satellite_entities", satelliteEntityIds(this._config.satellite_entities).filter(value => value !== id));
+    this._syncSatellites();
+  }
+
+  _syncSatellites() {
+    const selected = satelliteEntityIds(this._config.satellite_entities);
+    const picker = this.shadowRoot.getElementById("satellite_to_add");
+    if (picker) {
+      picker.hass = this._hass;
+      picker.includeDomains = ["sensor"];
+      const filterKey=JSON.stringify([this._config.entity,selected]);
+      if(this._satelliteFilterKey!==filterKey) {
+        this._satelliteFilterKey=filterKey;
+        this._satelliteFilter=state => Boolean(state.attributes?.norad_id) &&
+          state.entity_id !== this._config.entity && !selected.includes(state.entity_id);
+      }
+      picker.entityFilter = this._satelliteFilter;
+      picker.value = this._pendingSatellite || "";
+      picker.disabled = new Set([this._config.entity, ...selected]).size >= 8;
+    }
+    const add = this.shadowRoot.getElementById("add_satellite");
+    if (add) add.disabled = !this._canAddSatellite();
+    const list = this.shadowRoot.getElementById("satellite_list");
+    if (!list) return;
+    const markup = selected.map(id => {
+      const name = getState(this._hass, id)?.attributes?.friendly_name || id;
+      return `<div class="satellite-item"><ha-icon icon="mdi:satellite-variant"></ha-icon><span class="satellite-name">${esc(name)}</span><button type="button" class="satellite-remove" data-entity="${esc(id)}" aria-label="Remove ${esc(name)}"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
+    }).join("");
+    if (this._satelliteListMarkup !== markup) {
+      this._satelliteListMarkup = markup;
+      list.innerHTML = markup;
+      list.querySelectorAll?.(".satellite-remove").forEach(button =>
+        button.addEventListener("click", () => this._removeSatellite(button.dataset.entity)));
+    }
   }
 
   _syncValues() {
     setPickerValue(this.shadowRoot, "entity", this._hass, this._config.entity || "sensor.astronomy_space_suite_iss_position");
     setSelectValue(this.shadowRoot, "mode", this._config.mode || "iss");
-    setTextValue(this.shadowRoot, "satellite_entities", this._config.satellite_entities || "");
+    this._syncSatellites();
     setTextValue(this.shadowRoot, "title", this._config.title || "ISS Tracker");
     setTextValue(this.shadowRoot, "stream_url", this._config.stream_url || "https://www.youtube.com/nasa/live");
     setTextValue(this.shadowRoot, "map_zoom", String(this._config.map_zoom ?? 0));
     setTextValue(this.shadowRoot, "trail_hours", String(this._config.trail_hours ?? 6));
     setSwitchValue(this.shadowRoot, "show_map", this._config.show_map !== false);
     setSwitchValue(this.shadowRoot, "show_trail", this._config.show_trail !== false);
+    setSwitchValue(this.shadowRoot, "show_ground_track", this._config.show_ground_track !== false);
+    setSwitchValue(this.shadowRoot, "show_next_pass", this._config.show_next_pass !== false);
     setSwitchValue(this.shadowRoot, "show_stream_button", this._config.show_stream_button !== false);
   }
 }
@@ -2449,11 +2533,13 @@ class IssTrackerCard extends HTMLElement {
       stream_url: "https://www.youtube.com/nasa/live",
       show_map: true,
       show_trail: true,
+      show_next_pass: true,
+      show_ground_track: true,
       show_stream_button: true,
       map_zoom: 0,
       trail_hours: 6,
       mode: "iss",
-      satellite_entities: "",
+      satellite_entities: [],
     };
   }
 
@@ -2479,8 +2565,7 @@ class IssTrackerCard extends HTMLElement {
 
   _satelliteEntities() {
     if(this._config.mode!=="satellites") return [this._config.entity];
-    const extra=Array.isArray(this._config.satellite_entities)?this._config.satellite_entities:String(this._config.satellite_entities||"").split(",");
-    return [...new Set([this._config.entity,...extra.map(value=>String(value).trim()).filter(value=>/^sensor\.[a-z0-9_]+$/.test(value))])].slice(0,8);
+    return [...new Set([this._config.entity,...satelliteEntityIds(this._config.satellite_entities)])].slice(0,8);
   }
 
   _entityId() {
@@ -2765,27 +2850,42 @@ class IssTrackerCard extends HTMLElement {
     const selector = this.shadowRoot.querySelector(".iss-selector");
     if(selector && this._config.mode==="satellites") {
       const markup=`<select class="intel-select" aria-label="Select satellite">${this._satelliteEntities().map(id=>`<option value="${esc(id)}" ${id===this._entityId()?"selected":""}>${esc(getState(this._hass,id)?.attributes?.name || getState(this._hass,id)?.attributes?.friendly_name || id)}</option>`).join("")}</select>`;
-      if(this._selectorMarkup!==markup) {
+      if(this._selectorHost!==selector || this._selectorMarkup!==markup) {
+        this._selectorHost=selector;
         this._selectorMarkup=markup; selector.innerHTML=markup;
         selector.querySelector("select")?.addEventListener("change",event=>{
           this._selectedSatellite=event.target.value; this._render();
         });
       }
+    } else if(selector) {
+      this._selectorHost=selector;
+      this._selectorMarkup="";
+      selector.innerHTML="";
     }
     const passHost=this.shadowRoot.querySelector(".iss-pass");
     const passes=stateObj?.attributes?.passes;
     const trail=stateObj?.attributes?.ground_track;
-    if(passHost && (this._passesInput!==passes || this._trailInput!==trail)) {
+    const showNextPass=this._config.show_next_pass!==false;
+    const showGroundTrack=this._config.show_ground_track!==false;
+    if(passHost && (this._passHost!==passHost || this._passesInput!==passes || this._trailInput!==trail ||
+      this._showNextPass!==showNextPass || this._showGroundTrack!==showGroundTrack ||
+      this._passLocale!==this._hass.locale || this._passTimeZone!==this._hass.config?.time_zone)) {
+      this._passHost=passHost;
+      this._showNextPass=showNextPass;
+      this._showGroundTrack=showGroundTrack;
+      this._passLocale=this._hass.locale;
+      this._passTimeZone=this._hass.config?.time_zone;
       this._passesInput=passes;
       this._trailInput=trail;
       const next=safeArray(passes).find(pass=>pass && parseDate(pass.end)?.getTime()>Date.now());
       const visibility=next?.observer_dark===false?"Daylight pass":next?.sunlit===false?"Spacecraft in shadow":next?.observer_dark===true && next?.sunlit===true?"Potentially visible":next?.visibility||"Visibility unknown";
       const track=safeArray(trail).slice(0,60).filter(point=>point && finiteValue(point.latitude,-90,90)!==null && finiteValue(point.longitude,-180,180)!==null);
-      const ground=track.length>1?`<div class="intel-panel"><svg viewBox="0 0 360 180" role="img" aria-label="Locally propagated satellite ground track"><image href="/local/community/astronomy-cards/world-map.png" width="360" height="180" opacity=".5"/>${track.slice(1).map((point,index)=>{
+      const ground=showGroundTrack && track.length>1?`<div class="intel-panel"><svg viewBox="0 0 360 180" role="img" aria-label="Locally propagated satellite ground track"><image href="/local/community/astronomy-cards/world-map.png" width="360" height="180" opacity=".5"/>${track.slice(1).map((point,index)=>{
         const previous=track[index];
         return Math.abs(point.longitude-previous.longitude)>180?"":`<path d="M${previous.longitude+180} ${90-previous.latitude}L${point.longitude+180} ${90-point.latitude}" stroke="${ASTRO.accent}" stroke-width="2" fill="none"/>`;
       }).join("")}</svg><div class="intel-copy">Predicted ground track · From ${esc(localStamp(this._hass,track[0].time))}</div></div>`:"";
-      passHost.innerHTML=ground+(next?`<div class="intel-panel"><div class="intel-row"><strong>Next pass</strong><span class="intel-copy">${esc(visibility)}</span></div>${renderSkyPath(next.sky_path,"Next satellite pass sky path")}<div class="intel-copy">${esc(localStamp(this._hass,next.start))}–${esc(localStamp(this._hass,next.end,false))} · Peak ${finiteValue(next.max_elevation,0,90)??"—"}°</div><div class="intel-copy">${next.clipped?"Window clipped · ":""}Brightness and weather may limit visibility</div></div>`:Array.isArray(passes)?'<div class="intel-panel"><div class="intel-copy">No passes above 10° in this forecast</div></div>':"");
+      passHost.innerHTML=ground+(showNextPass?(next?`<div class="intel-panel"><div class="intel-row"><strong>Next pass</strong><span class="intel-copy">${esc(visibility)}</span></div>${renderSkyPath(next.sky_path,"Next satellite pass sky path")}<div class="intel-copy">${esc(localStamp(this._hass,next.start))}–${esc(localStamp(this._hass,next.end,false))} · Peak ${finiteValue(next.max_elevation,0,90)??"—"}°</div><div class="intel-copy">${next.clipped?"Window clipped · ":""}Brightness and weather may limit visibility</div></div>`:Array.isArray(passes)?'<div class="intel-panel"><div class="intel-copy">No passes above 10° in this forecast</div></div>':""):"");
+      passHost.hidden=!passHost.innerHTML;
     }
     const stream=this.shadowRoot.querySelector(".iss-stream-link");
     if(stream) stream.style.display=this._entityId()===this._config.entity?"":"none";
@@ -3709,7 +3809,7 @@ registerCustomCard("earth-observation-card", "ASS Earth Observation Card", "EPIC
 registerCustomCard("night-sky-highlights-card", "ASS Night Sky Highlights Card", "Best visible objects tonight based on ephemeris with editor");
 
 console.info(
-  "%c Astronomy Space Suite Cards v1.19.1 %c",
+  "%c Astronomy Space Suite Cards v2.0.0 %c",
   "color:white;background:#1a237e;font-weight:bold;padding:2px 8px;border-radius:4px 0 0 4px;",
   "color:#1a237e;background:#e8eaf6;font-weight:bold;padding:2px 8px;border-radius:0 4px 4px 0;",
 );

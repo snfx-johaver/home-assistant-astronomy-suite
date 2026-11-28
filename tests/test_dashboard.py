@@ -248,6 +248,12 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("dso-yard-map-card", configured)
         self.assertIn("dso-dome-card", configured)
 
+    def test_readme_documents_every_card_and_its_images_exist(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertEqual(_configured_custom_cards(readme), _custom_card_types())
+        for image in re.findall(r"docs/images/[a-z0-9_-]+\.webp", readme):
+            self.assertTrue((ROOT / image).is_file(), f"Missing README screenshot: {image}")
+
     def test_planet_and_deepsky_headings_use_supported_icons(self):
         icons = re.findall(r"(?m)^\s*icon:\s*(mdi:[a-z0-9-]+)\s*$", self.dashboard)
         self.assertNotIn("mdi:planet", icons)
