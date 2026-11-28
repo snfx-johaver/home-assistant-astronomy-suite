@@ -29,29 +29,40 @@ const DSK_BASE_STYLES = `
     -webkit-backdrop-filter: var(--_astronomy-card-backdrop-filter, var(--astronomy-card-backdrop-filter, none));
   }
   .dsk-card {
-    padding: 16px;
+    padding: 12px;
     border-radius: var(--ha-card-border-radius, 12px);
     background: transparent;
     color: var(--primary-text-color);
     font-family: var(--paper-font-body1_-_font-family, 'Roboto', sans-serif);
   }
   .dsk-header {
-    display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 12px;
   }
-  .dsk-title { font-size: 1.15em; font-weight: 500; }
-  .dsk-subtitle { font-size: 0.72em; color: var(--secondary-text-color); opacity: 0.7; }
+  .dsk-header ha-icon {
+    display: flex; align-items: center; justify-content: center; flex: none;
+    width: 36px; height: 36px; border-radius: 50%; --mdc-icon-size: 20px;
+    background: rgba(var(--rgb-state-icon-color, 124,77,255), 0.1);
+    color: var(--state-icon-color, #7c4dff);
+  }
+  .dsk-heading { flex: 1; min-width: 0; }
+  .dsk-title { font-size: 0.9rem; font-weight: 500; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+  .dsk-subtitle { font-size: 0.72rem; color: var(--secondary-text-color); }
   .dsk-badge {
-    font-size: 0.65em; font-weight: 600; text-transform: uppercase;
-    padding: 2px 7px; border-radius: 6px;
-    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.15);
-    color: var(--primary-color, #03a9f4); letter-spacing: 0.3px;
+    font-size: 0.72rem; font-weight: 500; letter-spacing: 0.02em;
+    padding: 4px 10px; border-radius: 16px; text-align: center;
+    background: rgba(var(--rgb-primary-text-color, 0,0,0), 0.06);
+    color: var(--secondary-text-color);
   }
   .dsk-vis-green { color: #4caf50; }
   .dsk-vis-yellow { color: #ff9800; }
   .dsk-vis-red { color: #f44336; }
   .dsk-empty { text-align: center; padding: 24px; color: var(--secondary-text-color); font-size: 0.9em; }
 `;
+
+function dskHeader(title, icon, { subtitle = "", badge = "" } = {}) {
+  return `<div class="dsk-header"><ha-icon icon="${icon}"></ha-icon><div class="dsk-heading"><div class="dsk-title">${dskEsc(title)}</div>${subtitle ? `<div class="dsk-subtitle">${dskEsc(subtitle)}</div>` : ""}</div>${badge ? `<span class="dsk-badge">${dskEsc(badge)}</span>` : ""}</div>`;
+}
 
 function dskVisClass(score) {
   if (score == null || isNaN(score)) return "dsk-vis-yellow";
@@ -241,7 +252,7 @@ function dskRenderSvgLabels(labels, options = {}) {
 
 const NSH2_STYLES = `
   ${DSK_BASE_STYLES}
-  .nsh2-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .nsh2-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
   .nsh2-tile {
     padding: 12px; border-radius: 10px;
     background: var(--card-background-color, rgba(0,0,0,0.03));
@@ -258,14 +269,23 @@ const NSH2_STYLES = `
   @media (max-width: 600px) { .nsh2-grid { grid-template-columns: 1fr; } }
 `;
 
+const NSH2_SECTIONS = {
+  show_planet: "Show highest planet",
+  show_deep_sky: "Show best deep-sky target",
+  show_neo: "Show near-Earth objects",
+  show_iss: "Show ISS position",
+  show_kp: "Show geomagnetic activity",
+  show_flares: "Show solar flares",
+};
+
 class NightSkyHighlights2Card extends HTMLElement {
   constructor() { super(); this.attachShadow({ mode: "open" }); this._config = {}; }
   static getConfigElement() { return document.createElement("night-sky-highlights-2-card-editor"); }
   static getStubConfig() {
-    return { title: "Night Sky Highlights 2" };
+    return { title: "Night Sky Highlights 2", ...Object.fromEntries(Object.keys(NSH2_SECTIONS).map(key => [key, true])) };
   }
   setConfig(config) {
-    this._config = { title: config.title || "Night Sky Highlights 2", ...config };
+    this._config = { ...NightSkyHighlights2Card.getStubConfig(), ...config, title: config.title || "Night Sky Highlights 2" };
   }
   set hass(hass) { if (dskUpdateHass(this, hass, DSK_HIGHLIGHT_INPUTS)) this._render(); }
 
@@ -308,70 +328,94 @@ class NightSkyHighlights2Card extends HTMLElement {
     const tiles = [];
 
     // Best planet
-    const planet = this._getHighestPlanet();
-    if (planet && planet.alt > 0) {
-      const score = Math.min(100, Math.round((planet.alt / 60) * 100));
-      tiles.push(this._buildTile("🪐", planet.name, score, `${planet.alt.toFixed(1)}° altitude`, false));
-    } else {
-      tiles.push(this._buildTile("🪐", "Best Planet", null, "No planets above horizon", true));
+    if (this._config.show_planet !== false) {
+      const planet = this._getHighestPlanet();
+      if (planet && planet.alt > 0) {
+        const score = Math.min(100, Math.round((planet.alt / 60) * 100));
+        tiles.push(this._buildTile("🪐", planet.name, score, `${planet.alt.toFixed(1)}° altitude`, false));
+      } else {
+        tiles.push(this._buildTile("🪐", "Best Planet", null, "No planets above horizon", true));
+      }
     }
 
     // Best DSO
-    const dso = this._getBestDso();
-    if (dso) {
-      tiles.push(this._buildTile("🌌", "Best DSO Tonight", dso.score, `${dso.name} — ${dso.count} objects visible`, false));
-    } else {
-      tiles.push(this._buildTile("🌌", "Best DSO Tonight", null, "Waiting for data...", true));
+    if (this._config.show_deep_sky !== false) {
+      const dso = this._getBestDso();
+      if (dso) {
+        tiles.push(this._buildTile("🌌", "Best DSO Tonight", dso.score, `${dso.name} — ${dso.count} objects visible`, false));
+      } else {
+        tiles.push(this._buildTile("🌌", "Best DSO Tonight", null, "Waiting for data...", true));
+      }
     }
 
     // NEO count
-    const neo = dskGetState(this._hass, "sensor.astronomy_space_suite_neo_count_today");
-    if (neo) {
-      tiles.push(this._buildTile("☄️", "Near Earth Objects", null, `${neo.state} objects tracked today`, false));
-    } else {
-      tiles.push(this._buildTile("☄️", "Near Earth Objects", null, "Waiting for data...", true));
+    if (this._config.show_neo !== false) {
+      const neo = dskGetState(this._hass, "sensor.astronomy_space_suite_neo_count_today");
+      if (neo) {
+        tiles.push(this._buildTile("☄️", "Near Earth Objects", null, `${neo.state} objects tracked today`, false));
+      } else {
+        tiles.push(this._buildTile("☄️", "Near Earth Objects", null, "Waiting for data...", true));
+      }
     }
 
     // ISS
-    const iss = dskGetState(this._hass, "sensor.astronomy_space_suite_iss_position");
-    if (iss) {
-      const lat = iss.attributes?.latitude || "?";
-      const lon = iss.attributes?.longitude || "?";
-      tiles.push(this._buildTile("🛰️", "ISS Position", null, `Lat ${lat}° Lon ${lon}°`, false));
-    } else {
-      tiles.push(this._buildTile("🛰️", "ISS Position", null, "Waiting for data...", true));
+    if (this._config.show_iss !== false) {
+      const iss = dskGetState(this._hass, "sensor.astronomy_space_suite_iss_position");
+      if (iss) {
+        const lat = iss.attributes?.latitude ?? "?";
+        const lon = iss.attributes?.longitude ?? "?";
+        tiles.push(this._buildTile("🛰️", "ISS Position", null, `Lat ${lat}° Lon ${lon}°`, false));
+      } else {
+        tiles.push(this._buildTile("🛰️", "ISS Position", null, "Waiting for data...", true));
+      }
     }
 
     // Solar activity (KP index)
-    const kp = dskGetState(this._hass, "sensor.astronomy_space_suite_planetary_kp_index");
-    if (kp) {
-      const kpVal = parseFloat(kp.state);
-      const score = isNaN(kpVal) ? null : Math.min(100, Math.round(kpVal * 12.5));
-      tiles.push(this._buildTile("☀️", "Geomagnetic Activity", score, `Kp Index: ${kp.state}`, false));
-    } else {
-      tiles.push(this._buildTile("☀️", "Geomagnetic Activity", null, "Waiting for data...", true));
+    if (this._config.show_kp !== false) {
+      const kp = dskGetState(this._hass, "sensor.astronomy_space_suite_planetary_kp_index");
+      if (kp) {
+        const kpVal = parseFloat(kp.state);
+        const score = isNaN(kpVal) ? null : Math.min(100, Math.round(kpVal * 12.5));
+        tiles.push(this._buildTile("☀️", "Geomagnetic Activity", score, `Kp Index: ${kp.state}`, false));
+      } else {
+        tiles.push(this._buildTile("☀️", "Geomagnetic Activity", null, "Waiting for data...", true));
+      }
     }
 
     // Solar flares
-    const flares = dskGetState(this._hass, "sensor.astronomy_space_suite_solar_flares");
-    if (flares) {
-      tiles.push(this._buildTile("🔭", "Solar Flares (7d)", null, `${flares.state} events`, false));
-    } else {
-      tiles.push(this._buildTile("🔭", "Solar Flares", null, "Waiting for data...", true));
+    if (this._config.show_flares !== false) {
+      const flares = dskGetState(this._hass, "sensor.astronomy_space_suite_solar_flares");
+      if (flares) {
+        tiles.push(this._buildTile("🔭", "Solar Flares (7d)", null, `${flares.state} events`, false));
+      } else {
+        tiles.push(this._buildTile("🔭", "Solar Flares", null, "Waiting for data...", true));
+      }
     }
 
-    this.shadowRoot.innerHTML = `<style>${NSH2_STYLES}</style><ha-card><div class="dsk-card"><div class="dsk-header"><div><div class="dsk-title">${this._config.title}</div><div class="dsk-subtitle">Updated ${new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</div></div></div><div class="nsh2-grid">${tiles.join("")}</div></div></ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${NSH2_STYLES}</style><ha-card><div class="dsk-card">${dskHeader(this._config.title, "mdi:weather-night", { subtitle: `Updated ${new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}` })}<div class="nsh2-grid">${tiles.join("")}</div></div></ha-card>`;
   }
-  getCardSize() { return 4; }
+  getCardSize() {
+    const count = Object.keys(NSH2_SECTIONS).filter(key => this._config[key] !== false).length;
+    return count <= 1 ? 1 : Math.ceil(count / 2) + 1;
+  }
 }
 
 class NightSkyHighlights2CardEditor extends HTMLElement {
   constructor() { super(); this.attachShadow({ mode: "open" }); this._config = {}; }
-  setConfig(config) { if (dskSetEditorConfig(this, config)) this._render(); }
+  setConfig(config) { if (dskSetEditorConfig(this, { ...NightSkyHighlights2Card.getStubConfig(), ...config })) this._render(); }
   set hass(h) { this._hass = h; }
   _render() {
-    this.shadowRoot.innerHTML = `<style>.ed{padding:16px}.f{margin-bottom:10px}.f label{display:block;font-size:0.8em;color:var(--secondary-text-color);margin-bottom:3px}.f input{width:100%;padding:7px;border:1px solid var(--divider-color,#ccc);border-radius:6px;box-sizing:border-box;font-size:0.85em;background:var(--card-background-color);color:var(--primary-text-color)}.note{font-size:0.75em;color:var(--secondary-text-color);margin-top:8px}</style><div class="ed"><div class="f"><label>Title</label><input id="t" value="${this._config.title || "Night Sky Highlights 2"}"/></div><div class="note">This card auto-detects sensors from the Astronomy Space Suite integration. No entity configuration needed.</div></div>`;
+    this.shadowRoot.innerHTML = `<style>.ed{padding:16px}.f{margin-bottom:10px}.f label{display:block;font-size:0.8em;color:var(--secondary-text-color);margin-bottom:3px}.f input{width:100%;padding:7px;border:1px solid var(--divider-color,#ccc);border-radius:6px;box-sizing:border-box;font-size:0.85em;background:var(--card-background-color);color:var(--primary-text-color)}.section-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.note{font-size:0.75em;color:var(--secondary-text-color);margin-top:8px}</style><div class="ed"><div class="f"><label>Title</label><input id="t" value="${dskEsc(this._config.title || "Night Sky Highlights 2")}"/></div>${Object.entries(NSH2_SECTIONS).map(([key,label]) => `<label class="section-switch"><span>${label}</span><ha-switch id="${key}"></ha-switch></label>`).join("")}<div class="note">This card auto-detects sensors from the Astronomy Space Suite integration. No entity configuration needed.</div></div>`;
     this.shadowRoot.getElementById("t").addEventListener("input", ev => { this._config.title = ev.target.value; this._fire(); });
+    Object.keys(NSH2_SECTIONS).forEach(key => {
+      const field = this.shadowRoot.getElementById(key);
+      field.checked = this._config[key] !== false;
+      field.addEventListener("change", ev => {
+        if (this._config[key] === ev.target.checked) return;
+        this._config = { ...this._config, [key]: ev.target.checked };
+        this._fire();
+      });
+    });
   }
   _fire() { this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: {...this._config} }, bubbles: true, composed: true })); }
 }
@@ -415,7 +459,7 @@ class DsoTonightTableCard extends HTMLElement {
     if (!this._hass) return;
     const state = dskGetState(this._hass, this._config.entity);
     if (!state) {
-      this.shadowRoot.innerHTML = `<style>${DSO_TABLE_STYLES}</style><ha-card><div class="dsk-card"><div class="dsk-header"><div class="dsk-title">${this._config.title}</div></div><div class="dsk-empty">🔭 Waiting for deep-sky data...</div></div></ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${DSO_TABLE_STYLES}</style><ha-card><div class="dsk-card">${dskHeader(this._config.title, "mdi:telescope")}<div class="dsk-empty">🔭 Waiting for deep-sky data...</div></div></ha-card>`;
       return;
     }
 
@@ -481,7 +525,7 @@ class DsoTonightTableCard extends HTMLElement {
       tableHtml = `<div class="dsk-empty">No objects visible above minimum altitude</div>`;
     }
 
-    this.shadowRoot.innerHTML = `<style>${DSO_TABLE_STYLES}</style><ha-card><div class="dsk-card"><div class="dsk-header"><div><div class="dsk-title">${this._config.title}</div><div class="dsk-subtitle">${countVisible} objects visible tonight</div></div></div>${tableHtml}</div></ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${DSO_TABLE_STYLES}</style><ha-card><div class="dsk-card">${dskHeader(this._config.title, "mdi:telescope", { subtitle: `${countVisible} objects visible tonight` })}${tableHtml}</div></ha-card>`;
   }
   getCardSize() { return 5; }
 }
@@ -668,7 +712,7 @@ class DsoYardMapCard extends HTMLElement {
       houseMapBg = `<img class="yard-bg-map" src="${tileUrl}" alt="" /><div class="yard-attribution">${style.attribution}</div>`;
     }
 
-    this.shadowRoot.innerHTML = `<style>${YARD_MAP_STYLES}</style><ha-card><div class="dsk-card"><div class="dsk-header"><div class="dsk-title">${this._config.title}</div><span class="dsk-badge">${objects.length} objects</span></div><div class="yard-svg">${houseMapBg}${svg}</div>${legend}</div></ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${YARD_MAP_STYLES}</style><ha-card><div class="dsk-card">${dskHeader(this._config.title, "mdi:compass-outline", { badge: `${objects.length} objects` })}<div class="yard-svg">${houseMapBg}${svg}</div>${legend}</div></ha-card>`;
   }
   _lonToTileX(lon, zoom) { const tiles = Math.pow(2, zoom); return Math.max(0, Math.min(tiles - 1, Math.floor((lon + 180) / 360 * tiles))); }
   _latToTileY(lat, zoom) { const tiles = Math.pow(2, zoom); const r = lat * Math.PI / 180; return Math.max(0, Math.min(tiles - 1, Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * tiles))); }
@@ -786,7 +830,7 @@ class DsoPanoramaCard extends HTMLElement {
     const svg = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${horizon}${leaders}${dots}${labelText}</svg>`;
     const compass = `<div class="pano-compass"><span>N</span><span>NE</span><span>E</span><span>SE</span><span>S</span><span>SW</span><span>W</span><span>NW</span><span>N</span></div>`;
 
-    this.shadowRoot.innerHTML = `<style>${PANORAMA_STYLES}</style><ha-card><div class="dsk-card"><div class="dsk-header"><div class="dsk-title">${this._config.title}</div><span class="dsk-badge">${objects.length} above horizon</span></div><div class="pano-strip">${svg}</div>${compass}</div></ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${PANORAMA_STYLES}</style><ha-card><div class="dsk-card">${dskHeader(this._config.title, "mdi:image-filter-hdr", { badge: `${objects.length} above horizon` })}<div class="pano-strip">${svg}</div>${compass}</div></ha-card>`;
   }
   getCardSize() { return 3; }
 }
@@ -808,7 +852,7 @@ class DsoPanoramaCardEditor extends HTMLElement {
 
 const DOME_STYLES = `
   ${DSK_BASE_STYLES}
-  .dome-container { width: 100%; aspect-ratio: 1.2; border-radius: 10px; overflow: hidden; position: relative; cursor: grab; background: radial-gradient(ellipse at center, #0a0e1a 0%, #0d1520 100%); }
+  .dome-container { width: 100%; aspect-ratio: 1.2; border-radius: 10px; overflow: hidden; position: relative; cursor: grab; touch-action: none; user-select: none; background: radial-gradient(ellipse at center, #0a0e1a 0%, #0d1520 100%); }
   .dome-container canvas { width: 100%; height: 100%; }
   .dome-container:active { cursor: grabbing; }
   .dome-info { position: absolute; bottom: 8px; left: 8px; font-size: 0.7em; color: #ffffff80; pointer-events: none; }
@@ -823,8 +867,10 @@ class DsoDomeCard extends HTMLElement {
 
   _render() {
     if (!this._hass) return;
+    // Replacing the captured canvas would interrupt a finger or mouse drag.
+    if (this._dragging) { this._pendingRender = true; return; }
 
-    this.shadowRoot.innerHTML = `<style>${DOME_STYLES}</style><ha-card><div class="dsk-card"><div class="dsk-header"><div class="dsk-title">${this._config.title}</div><span class="dsk-badge">Drag to rotate</span></div><div class="dome-container"><canvas id="dome"></canvas><div class="dome-info">↔ Drag to look around</div></div></div></ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${DOME_STYLES}</style><ha-card><div class="dsk-card">${dskHeader(this._config.title, "mdi:globe-model", { badge: "Drag to rotate" })}<div class="dome-container"><canvas id="dome"></canvas><div class="dome-info">↔ Drag to look around</div></div></div></ha-card>`;
 
     const container = this.shadowRoot.querySelector(".dome-container");
     const canvas = this.shadowRoot.getElementById("dome");
@@ -870,16 +916,35 @@ class DsoDomeCard extends HTMLElement {
 
     // Drag to rotate
     let startX = 0;
-    container.addEventListener("pointerdown", (e) => { this._dragging = true; startX = e.clientX; container.setPointerCapture(e.pointerId); });
+    container.addEventListener("pointerdown", (e) => {
+      if (this._dragging || e.isPrimary === false || (e.pointerType === "mouse" && e.button !== 0)) return;
+      this._dragging = true;
+      this._activePointer = e.pointerId;
+      startX = e.clientX;
+      container.setPointerCapture(e.pointerId);
+    });
     container.addEventListener("pointermove", (e) => {
-      if (!this._dragging) return;
+      if (!this._dragging || e.pointerId !== this._activePointer) return;
       const dx = e.clientX - startX;
       startX = e.clientX;
       this._rotation = (this._rotation + dx * 0.5) % 360;
       ctx.clearRect(0, 0, w, h);
       this._drawDome(ctx, w, h, objects);
     });
-    container.addEventListener("pointerup", () => { this._dragging = false; });
+    const endDrag = (e) => {
+      if (e.pointerId !== this._activePointer) return;
+      this._dragging = false;
+      this._activePointer = null;
+      if (container.hasPointerCapture(e.pointerId)) container.releasePointerCapture(e.pointerId);
+      if (this._pendingRender) { this._pendingRender = false; this._render(); }
+    };
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(type => container.addEventListener(type, endDrag));
+  }
+
+  disconnectedCallback() {
+    this._dragging = false;
+    this._activePointer = null;
+    this._pendingRender = false;
   }
 
   _drawDome(ctx, w, h, objects) {
