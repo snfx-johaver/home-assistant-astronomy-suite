@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.0.0 - 2026-11-28
+
+### New
+
+- **Observation Planner card:** compare stargazing, deep-sky viewing and imaging
+  conditions across 48 hours. See darkness, clouds, Moon interference, clear
+  windows and the best local targets together.
+- **Optional forecast and event sensors:** build automations around observing
+  score/status, viewing windows, upcoming events and space-weather outlooks.
+- **Selected satellites:** add up to eight spacecraft, including the existing
+  ISS, using cached orbital data and local pass calculations.
+
+### Upgraded cards
+
+- **Night Sky Highlights:** browse showers, seasons, oppositions, elongations
+  and close full Moons. Existing local eclipse calculations are reused.
+- **Lunar:** exact phase times, Moon age/distance/apparent size, nearest/farthest
+  points and a 24-hour altitude curve with the next rise/transit/set.
+- **Solar Activity:** NOAA Kp forecasts, flare/radiation probabilities, storm
+  scales, local aurora guidance and monthly sunspot/radio-flux trends.
+- **ISS Tracker:** switch spacecraft, preview the next pass and predicted
+  ground path, and toggle those panels independently. The editor now has an
+  entity dropdown, an Add button and removable selections.
+
+### Easier setup and dependable data
+
+- The README explains all 16 cards, clearly marks new/upgraded cards and uses
+  screenshots from the author's live Home Assistant.
+- Forecasts are optional. Failed requests retain validated cached data where
+  available; missing data never becomes an optimistic viewing score.
+- New forecast and lunar times respect Home Assistant's time zone and
+  12/24-hour setting.
+- Existing entity IDs, card names, map/history behaviour and saved dashboards
+  remain compatible. Comma-separated satellite card YAML is still accepted.
+- Update through HACS, restart Home Assistant and refresh your browser.
+
 ## 1.19.1
 
 - Fix missing Uranus and Neptune in the solar-system orrery, including their
