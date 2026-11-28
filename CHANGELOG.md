@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased - local 2.0.1 preview
+
+- Deep-sky cards now share the suite's compact titles and circular icons.
+- The 3D Sky Dome keeps hold of finger drags, ignores extra fingers and
+  finishes cleanly after cancellation or a data update.
+- Grey panels use the same wider inset in Night Sky Highlights and satellite
+  forecasts as in the Observation Planner.
+- New editor switches let you reuse existing cards as smaller modules:
+  eclipse-only highlights, Moon timings, one sky tile, a solar forecast,
+  an observing score or the next satellite pass.
+- Existing layouts remain the default. No new integration or card family,
+  and no version bump or release yet.
+
 ## 2.0.0 - 2026-11-28
 
 ### New

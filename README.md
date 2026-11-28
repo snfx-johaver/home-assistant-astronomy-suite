@@ -112,6 +112,31 @@ All cards are prefixed **"ASS"** in the card picker for easy discovery.
 - ✅ Cards JS auto-deployed and auto-registered on setup
 - ✅ Separate integration domain — no shared state
 
+### 🧩 Smaller cards, same sky — local 2.0.1 preview
+
+Want just eclipses beside your weather card? Add **Night Sky Highlights**, open
+its visual editor and leave **Show upcoming eclipses** on. Switch off Moon,
+top objects, all planets and celestial events. No new card to learn; same rocket,
+smaller cockpit.
+
+Add the same card again with different sections enabled. The existing full-card
+layouts stay on by default.
+
+| Card | Sections you can switch independently |
+|------|---------------------------------------|
+| Observation Planner | Score and best window, hourly conditions, targets |
+| Night Sky Highlights | Moon, top objects, all planets, celestial events, eclipses |
+| Lunar | Moon visual, illumination, next phases, distance and apsides, altitude chart, rise/transit/set, apparent size, moonlight impact |
+| Solar Activity | Forecast chart, flare/radiation probabilities, storm scales, aurora guidance, solar trend, event counts, event timeline, Kp gauge, live Sun cameras |
+| ISS Tracker | Map, trail, predicted path, next pass, coordinates, update time, livestream button |
+| Night Sky Highlights 2 | Highest planet, best deep-sky target, near-Earth objects, ISS position, geomagnetic activity, solar flares |
+| NEO Threat | Statistics, close-approach list; velocity and diameter within the list |
+| Solar System | Orrery, statistics; individual planets, labels and orbits |
+
+The deep-sky titles now match the suite's compact icon headers. Finger dragging
+keeps hold of the 3D Sky Dome, and forecast panels no longer have a double inset.
+These changes are a **local preview**, not a published 2.0.1 release.
+
 ---
 
 ## 📦 Installation

@@ -24,6 +24,7 @@ const deepsky = loadBundle(BUNDLES.deepsky, [
   "dskResolveLabelCollisions",
   "dskTextWidth",
   "NightSkyHighlights2Card",
+  "NightSkyHighlights2CardEditor",
   "DsoTonightTableCard",
   "DsoYardMapCard",
   "DsoYardMapCardEditor",
@@ -213,7 +214,7 @@ test("highlights eclipse toggle hides section and editor binds it", () => {
   editor._bindText = () => {};
   editor._bindSwitch = (...args) => switches.push(args);
   editor._setupListeners();
-  assert.deepEqual(switches, [["telescope_mode", "telescope_mode"], ["show_eclipses", "show_eclipses"], ["show_events", "show_events"]]);
+  assert.deepEqual(switches, ["telescope_mode", "show_eclipses", "show_events", "show_moon", "show_top_objects", "show_planets"].map(key => [key, key]));
 });
 
 test("highlights shows ongoing events and refreshes when only eclipse entities change", () => {
@@ -1163,6 +1164,101 @@ test("README documents optional dark and satellite sky map basemaps", () => {
 });
 
 // ── Bundle sync guarantee ───────────────────────────────────────────────────
+
+test("all deep-sky cards use the shared icon header, including empty states", () => {
+  for (const name of ["NightSkyHighlights2Card", "DsoTonightTableCard", "DsoYardMapCard", "DsoPanoramaCard", "DsoDomeCard"]) {
+    const card = new deepsky[name]();
+    if (name === "DsoDomeCard") stubCanvasShadowRoot(card);
+    card.setConfig({ title: "<img src=x> & sky" });
+    card.hass = makeHass({});
+    const html = card.shadowRoot.innerHTML;
+    assert.match(html, /<div class="dsk-header"><ha-icon icon="mdi:[^"]+"><\/ha-icon>/, name);
+    assert.match(html, /&lt;img src=x&gt; &amp; sky/, name);
+    assert.doesNotMatch(html, /<img src=x>/, name);
+  }
+});
+
+test("highlights 2 can show one tile and its editor saves each section switch", () => {
+  const keys = ["show_planet", "show_deep_sky", "show_neo", "show_iss", "show_kp", "show_flares"];
+  const allOff = Object.fromEntries(keys.map(key => [key, false]));
+  const card = new deepsky.NightSkyHighlights2Card();
+  for (const key of keys) {
+    card.setConfig({ ...allOff, [key]: true });
+    card.hass = makeHass({
+      "sensor.astronomy_space_suite_iss_position": makeState("sensor.astronomy_space_suite_iss_position", "0,0", { latitude: 0, longitude: 0 }),
+    });
+    assert.equal((card.shadowRoot.innerHTML.match(/class="nsh2-tile(?:\s[^"]*)?"/g) || []).length, 1);
+    assert.equal(card.getCardSize(), 1);
+    if (key === "show_iss") assert.match(card.shadowRoot.innerHTML, /Lat 0° Lon 0°/);
+  }
+  const editor = new deepsky.NightSkyHighlights2CardEditor();
+  const fields = new Map(), events = [];
+  editor.shadowRoot.getElementById = key => {
+    if (!fields.has(key)) fields.set(key, { listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; } });
+    return fields.get(key);
+  };
+  editor.dispatchEvent = event => events.push(event);
+  editor.setConfig({});
+  for (const key of keys) {
+    const field = fields.get(key);
+    assert.equal(field.checked, true);
+    field.checked = false;
+    field.listeners.change({ target: field });
+    assert.equal(events.at(-1).detail.config[key], false);
+    editor.setConfig({ ...events.at(-1).detail.config });
+    assert.equal(fields.get(key), field);
+  }
+});
+
+test("dome keeps one captured pointer through updates and ignores other fingers", () => {
+  const card = new deepsky.DsoDomeCard();
+  const canvas = stubCanvasShadowRoot(card);
+  card.setConfig({});
+  card.hass = makeHass({});
+  const pointer = { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientX: 100 };
+  canvas.dispatchPointer("pointerdown", pointer);
+  assert.equal(canvas.container.hasPointerCapture(1), true);
+  canvas.dispatchPointer("pointerdown", { ...pointer, pointerId: 2, isPrimary: false });
+  canvas.dispatchPointer("pointermove", { ...pointer, pointerId: 2, clientX: 300 });
+  canvas.dispatchPointer("pointerup", { ...pointer, pointerId: 2 });
+  assert.equal(card._rotation, 0);
+  assert.equal(card._dragging, true);
+  card.hass = { ...card._hass, themes: { darkMode: true } };
+  assert.equal(canvas.renderWrites, 1, "data updates must not replace the captured surface");
+  canvas.dispatchPointer("pointermove", { ...pointer, clientX: 160 });
+  assert.equal(card._rotation, 30);
+  canvas.dispatchPointer("pointerup", pointer);
+  assert.equal(card._dragging, false);
+  assert.equal(canvas.container.hasPointerCapture(1), false);
+  assert.equal(canvas.renderWrites, 2, "the latest data is rendered after release");
+  assert.equal(card._rotation, 30);
+});
+
+test("dome cancels cleanly, recovers for mouse input and resets on removal", () => {
+  for (const cancellation of ["pointercancel", "lostpointercapture"]) {
+    const card = new deepsky.DsoDomeCard();
+    const canvas = stubCanvasShadowRoot(card);
+    card.setConfig({});
+    card.hass = makeHass({});
+    const pointer = { pointerId: 4, pointerType: "touch", isPrimary: true, button: 0, clientX: 100 };
+    canvas.dispatchPointer("pointerdown", pointer);
+    canvas.dispatchPointer(cancellation, pointer);
+    canvas.dispatchPointer("pointermove", { ...pointer, clientX: 200 });
+    assert.equal(card._rotation, 0);
+    const mouse = { ...pointer, pointerId: 7, pointerType: "mouse" };
+    canvas.dispatchPointer("pointerdown", { ...mouse, button: 2 });
+    assert.equal(card._dragging, false);
+    canvas.dispatchPointer("pointerdown", mouse);
+    canvas.dispatchPointer("pointermove", { ...mouse, clientX: 180 });
+    assert.equal(card._rotation, 40);
+    card.hass = { ...card._hass, themes: {} };
+    card.disconnectedCallback();
+    assert.equal(card._pendingRender, false);
+    assert.equal(card._dragging, false);
+    canvas.dispatchPointer("pointermove", { ...mouse, clientX: 300 });
+    assert.equal(card._rotation, 40);
+  }
+});
 
 test("the custom_components and www card bundles are byte-identical", () => {
   for (const [a, b] of [

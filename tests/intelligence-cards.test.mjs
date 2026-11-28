@@ -7,6 +7,8 @@ const makeState = (state, attributes = {}) => stateObject("sensor.fixture", stat
 const {bindings} = loadBundleWithSandbox(BUNDLES.astronomy, [
   "ObservationPlannerCard", "ObservationPlannerEditor", "NightSkyHighlightsCard",
   "AstroLunarCard", "SolarActivityCard", "IssTrackerCard", "IssTrackerCardEditor", "finiteValue", "renderSkyPath", "localStamp",
+  "AstroLunarCardEditor", "SolarActivityCardEditor", "NightSkyHighlightsEditor",
+  "NeoThreatCard", "NeoThreatCardEditor", "SolarSystemCard", "SolarSystemCardEditor",
 ], sandbox => {
   sandbox.document.createElement = () => {
     let html = "";
@@ -23,6 +25,164 @@ const row = {time:future,scores:{stargazing:80,deep_sky:65,astrophotography:75},
   astronomical_darkness:true,sun_altitude:-25,cloud_cover:10,cloud_cover_low:10,
   cloud_cover_mid:5,cloud_cover_high:2,seeing_estimate:75,transparency_estimate:80,
   moon_interference:20,limiting_factor:"Moonlight"};
+
+const off = keys => Object.fromEntries(keys.map(key => [key, false]));
+
+test("highlights can show only eclipses or events without planet or Moon panels", () => {
+  const card = new bindings.NightSkyHighlightsCard();
+  const base = off(["show_moon", "show_top_objects", "show_planets", "show_events", "show_eclipses"]);
+  const hass = makeHass({
+    "sensor.nasa_astronomy_ephemeris_moon_altitude": makeState("30"),
+    "sensor.nasa_astronomy_ephemeris_mars_altitude": makeState("45"),
+    "sensor.nasa_astronomy_ephemeris_eclipses_solar": makeState("0", { events: [] }),
+    "sensor.nasa_astronomy_ephemeris_eclipses_lunar": makeState("0", { events: [] }),
+    "sensor.astronomy_space_suite_next_celestial_event": makeState("Geminids", {
+      events: [{ title: "Geminids", event_type: "meteor_shower", peak: future, end }],
+    }),
+  });
+  for (const [key, marker] of [["show_eclipses", /Upcoming Eclipses/], ["show_events", /Geminids/]]) {
+    card.setConfig({ ...base, [key]: true });
+    card.hass = hass;
+    assert.match(card.shadowRoot.innerHTML, marker);
+    assert.doesNotMatch(card.shadowRoot.innerHTML, /class="nsh-moon"|class="nsh-top3"|class="nsh-planet-row"|Enable ephemeris/);
+    assert.equal(card.getCardSize(), 1);
+  }
+  let renders = 0;
+  card._render = () => renders++;
+  card.hass = { ...hass, states: { ...hass.states, "sensor.nasa_astronomy_ephemeris_mars_altitude": makeState("46") } };
+  assert.equal(renders, 0, "hidden planet sensors do not redraw the event-only module");
+});
+
+test("lunar sections are independently reusable, including without distance data", () => {
+  const keys = ["show_phase", "show_next_phases", "show_distance", "show_altitude", "show_rise_set", "show_apparent_size", "show_moonlight"];
+  const markers = [/class="lunar-sky"/, /class="lunar-next-grid"/, /Perigee/, /aria-label="Moon altitude/, /Next rise/, /aria-label="Apparent Moon diameter/, /Moonlight impact/];
+  const details = {
+    phase_longitude: 90, illumination_pct: 50, distance_km: 380000, age_days: 7.4,
+    angular_diameter_arcmin: 31.4, moonlight_impact: 25, rise_time: future, transit_time: end,
+    phases: [{ title: "Full Moon", time: future, angle: 180 }],
+    sky_path: [{ time: future, altitude: 30 }, { time: end, altitude: 40 }],
+  };
+  const card = new bindings.AstroLunarCard();
+  const hass = makeHass({ "sensor.nasa_astronomy_ephemeris_moon_illumination_pct": makeState("50", details) });
+  keys.forEach((key, index) => {
+    card.setConfig({ moon_entity: "sensor.moon_phase", ...off(keys), [key]: true });
+    card.hass = hass;
+    markers.forEach((marker, other) => {
+      if (index === other) assert.match(card.shadowRoot.innerHTML, marker, key);
+      else assert.doesNotMatch(card.shadowRoot.innerHTML, marker, key);
+    });
+  });
+  card.setConfig({ moon_entity: "sensor.moon_phase", ...off(keys), show_rise_set: true });
+  card.hass = makeHass({ "sensor.nasa_astronomy_ephemeris_moon_illumination_pct": makeState("50", { ...details, distance_km: null }) });
+  assert.match(card.shadowRoot.innerHTML, /Next rise/);
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /NaN|Invalid Date/);
+  card.setConfig({ moon_entity: "sensor.moon_phase", ...off(keys) });
+  card.hass = hass;
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /class="intel-panel"/, "all hidden must not leave an empty panel");
+});
+
+test("planner score, conditions and targets can be shown separately", () => {
+  const card = new bindings.ObservationPlannerCard();
+  const keys = ["show_summary", "show_forecast", "show_targets"];
+  const markers = [/class="intel-score"/, /class="intel-scroll"/, /class="intel-targets"/];
+  const hass = makeHass({ [entity]: makeState("80", {
+    forecast: [row], windows: { stargazing: { start: future, end } },
+    targets: [{ name: "Mars", peak: future, altitude: 45 }],
+  }) });
+  keys.forEach((key, index) => {
+    card.setConfig({ ...off(keys), [key]: true });
+    card.hass = hass;
+    markers.forEach((marker, other) => {
+      if (index === other) assert.match(card.shadowRoot.innerHTML, marker);
+      else assert.doesNotMatch(card.shadowRoot.innerHTML, marker);
+    });
+  });
+  card.hass = makeHass({});
+  assert.match(card.shadowRoot.innerHTML, /No target peaks available/);
+  card.setConfig({ ...off(keys), show_forecast: true });
+  card.hass = makeHass({});
+  assert.match(card.shadowRoot.innerHTML, /Forecast unavailable/);
+});
+
+test("solar forecast and recent-event sections can be shown separately", () => {
+  const keys = ["show_kp_forecast", "show_probabilities", "show_scales", "show_aurora", "show_solar_cycle", "show_event_summary", "show_event_timeline"];
+  const markers = [/aria-label="Observed and predicted planetary Kp/, /M-class/, /title="Radio blackout"/, /Aurora unlikely/, /Monthly observations/, /class="solar-grid"/, /class="solar-list"/];
+  const card = new bindings.SolarActivityCard();
+  const hass = makeHass({ "sensor.astronomy_space_suite_space_weather_forecast": makeState("Quiet", {
+    aurora: { time: future, probability: 0 }, kp: [{ time: future, kp: 2, kind: "predicted" }],
+    solar: { days: [{ m_class_probability: 20 }] }, scales: [{ R: 1, S: 0, G: 0 }],
+    solar_cycle: [{ month: "2026-09", sunspots: 55, solar_flux_sfu: 120 }, { month: "2026-10", sunspots: 45, solar_flux_sfu: 108 }],
+  }) });
+  keys.forEach((key, index) => {
+    card.setConfig({ ...bindings.SolarActivityCard.getStubConfig(), ...off(keys), [key]: true,
+      show_live_sun: false, show_kp_gauge: false });
+    card.hass = hass;
+    markers.forEach((marker, other) => {
+      if (index === other) assert.match(card.shadowRoot.innerHTML, marker, key);
+      else assert.doesNotMatch(card.shadowRoot.innerHTML, marker, key);
+    });
+  });
+  card.setConfig({ ...bindings.SolarActivityCard.getStubConfig(), ...off(keys), show_live_sun: false, show_kp_gauge: false });
+  card.hass = hass;
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /class="intel-panel"|class="solar-grid"|class="solar-list"/);
+});
+
+test("NEO summary and orrery statistics omit their disabled visual sections", () => {
+  const neo = new bindings.NeoThreatCard();
+  neo.setConfig({ ...bindings.NeoThreatCard.getStubConfig(), show_objects: false });
+  neo.hass = makeHass({ [neo._config.entity]: makeState("0", { objects: [] }) });
+  assert.match(neo.shadowRoot.innerHTML, /class="astro-stat-grid neo-stats"/);
+  assert.doesNotMatch(neo.shadowRoot.innerHTML, /class="neo-list"|Showing \d/);
+  assert.match(neo.shadowRoot.innerHTML, /not an impact warning/);
+  const orrery = new bindings.SolarSystemCard();
+  orrery.setConfig({ show_orrery: false });
+  orrery.hass = makeHass({});
+  assert.match(orrery.shadowRoot.innerHTML, /class="orrery-footer"/);
+  assert.doesNotMatch(orrery.shadowRoot.innerHTML, /class="orrery-wrap"|id="zoom-in"/);
+});
+
+test("satellite next-pass module omits coordinates and an empty footer", () => {
+  const card = new bindings.IssTrackerCard();
+  card.setConfig({ show_map: false, show_coordinates: false, show_position_time: false, show_stream_button: false });
+  card.hass = makeHass({ "sensor.astronomy_space_suite_iss_position": makeState("10,20", {
+    latitude: 10, longitude: 20, timestamp: Date.now() / 1000, passes: [],
+  }) });
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /class="iss-grid"|class="iss-footer"|class="iss-time"/);
+  assert.equal(card.getCardSize(), 1);
+});
+
+test("section editor switches save changes once and survive config echoes", () => {
+  for (const [name, keys] of [
+    ["ObservationPlannerEditor", ["show_summary", "show_forecast", "show_targets"]],
+    ["NightSkyHighlightsEditor", ["show_moon", "show_top_objects", "show_planets", "show_events", "show_eclipses"]],
+    ["AstroLunarCardEditor", ["show_phase", "show_distance", "show_altitude", "show_rise_set", "show_apparent_size", "show_moonlight"]],
+    ["SolarActivityCardEditor", ["show_forecast", "show_kp_forecast", "show_probabilities", "show_scales", "show_aurora", "show_solar_cycle", "show_event_summary", "show_event_timeline"]],
+    ["IssTrackerCardEditor", ["show_coordinates", "show_position_time"]],
+    ["NeoThreatCardEditor", ["show_objects"]],
+    ["SolarSystemCardEditor", ["show_orrery"]],
+  ]) {
+    const editor = new bindings[name]();
+    const fields = new Map(), events = [];
+    editor.shadowRoot.getElementById = key => {
+      if (!fields.has(key)) fields.set(key, { listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; } });
+      return fields.get(key);
+    };
+    editor.dispatchEvent = event => events.push(event);
+    editor.setConfig({});
+    for (const key of keys) {
+      const field = fields.get(key);
+      assert.equal(field.checked, true, `${name}.${key} preserves the default`);
+      field.checked = false;
+      field.listeners.change({ target: field });
+      const count = events.length;
+      assert.equal(events.at(-1).detail.config[key], false);
+      editor.setConfig({ ...events.at(-1).detail.config });
+      assert.equal(fields.get(key), field, "editor must not replace the active field on an echo");
+      field.listeners.change({ target: field });
+      assert.equal(events.length, count, "an unchanged switch must not emit twice");
+    }
+  }
+});
 
 test("intelligence times respect HA's clock preference and local midnight", () => {
   const hass={locale:{language:"en",time_format:"24"},config:{time_zone:"Europe/Amsterdam"}};

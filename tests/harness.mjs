@@ -184,15 +184,21 @@ export function stubCanvasShadowRoot(card, { width = 400, height = 333 } = {}) {
     measureText: (text) => ({ width: String(text).length * 0.55 * 8 }),
   };
 
+  const handlers = new Map();
+  const captured = new Set();
   const container = {
     getBoundingClientRect: () => ({ width, height }),
-    addEventListener() {},
-    setPointerCapture() {},
+    addEventListener(type, handler) { handlers.set(type, handler); },
+    setPointerCapture(id) { captured.add(id); },
+    hasPointerCapture(id) { return captured.has(id); },
+    releasePointerCapture(id) { captured.delete(id); },
   };
   const canvas = { style: {}, getContext: () => ctx };
+  let html = "", renderWrites = 0;
 
   card.shadowRoot = {
-    innerHTML: "",
+    get innerHTML() { return html; },
+    set innerHTML(value) { html = value; renderWrites++; },
     getElementById: (id) => (id === "dome" ? canvas : { addEventListener() {} }),
     querySelector: (sel) => (sel === ".dome-container" ? container : null),
     querySelectorAll: () => [],
@@ -200,6 +206,10 @@ export function stubCanvasShadowRoot(card, { width = 400, height = 333 } = {}) {
 
   return {
     calls,
+    container,
+    canvas,
+    get renderWrites() { return renderWrites; },
+    dispatchPointer(type, event) { handlers.get(type)?.(event); },
     get fillText() {
       return calls.filter((c) => c.name === "fillText").map((c) => ({
         text: c.args[0],
