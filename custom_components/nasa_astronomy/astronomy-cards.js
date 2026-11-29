@@ -290,28 +290,66 @@ function parseDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function formatDate(dateLike) {
-  const date = parseDate(dateLike);
-  if (!date) return "Unknown";
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+const CLOCK_HOUR_CYCLES = new Map();
+function clockOptions(hass) {
+  const preference = hass?.locale?.time_format;
+  const language = hass?.locale?.language || undefined;
+  const key = JSON.stringify([preference, language]);
+  if (!CLOCK_HOUR_CYCLES.has(key)) {
+    const hour12 = preference === "12" ? true : preference === "24" ? false
+      : new Intl.DateTimeFormat(preference === "language" ? language : undefined, { hour: "numeric" }).resolvedOptions().hour12;
+    if (CLOCK_HOUR_CYCLES.size >= 32) CLOCK_HOUR_CYCLES.delete(CLOCK_HOUR_CYCLES.keys().next().value);
+    CLOCK_HOUR_CYCLES.set(key, hour12 ? "h12" : "h23");
+  }
+  return {
+    hourCycle: CLOCK_HOUR_CYCLES.get(key),
+    timeZone: hass?.locale?.time_zone === "local"
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone || hass?.config?.time_zone || "UTC"
+      : hass?.config?.time_zone || "UTC",
+  };
 }
 
-function formatTime(dateLike) {
+const DATE_FORMATTERS = new Map();
+function dateFormatter(hass, options) {
+  const language = hass?.locale?.language || undefined;
+  const settings = { ...clockOptions(hass), ...options };
+  const key = JSON.stringify([language, settings]);
+  if (!DATE_FORMATTERS.has(key)) {
+    if (DATE_FORMATTERS.size >= 32) DATE_FORMATTERS.delete(DATE_FORMATTERS.keys().next().value);
+    DATE_FORMATTERS.set(key, new Intl.DateTimeFormat(language, settings));
+  }
+  return DATE_FORMATTERS.get(key);
+}
+
+function formatDate(dateLike, hass) {
+  const date = parseDate(dateLike);
+  if (!date) return "Unknown";
+  return dateFormatter(hass, { month: "short", day: "numeric", year: "numeric" }).format(date);
+}
+
+function formatTime(dateLike, hass) {
+  // Clock-only sensors have no date: change notation without shifting the hour.
+  const clock = typeof dateLike === "string" && /^(\d{1,2}):(\d{2})$/.exec(dateLike);
+  if (clock) {
+    if (Number(clock[1]) > 23 || Number(clock[2]) > 59) return "--:--";
+    return dateFormatter(hass, { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })
+      .format(new Date(Date.UTC(2000, 0, 1, Number(clock[1]), Number(clock[2]))));
+  }
   const date = parseDate(dateLike);
   if (!date) return "--:--";
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return dateFormatter(hass, { hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
-function formatDateTime(dateLike) {
+function formatDateTime(dateLike, hass) {
   const date = parseDate(dateLike);
   if (!date) return "Unknown";
-  return date.toLocaleString([], {
+  return dateFormatter(hass, {
     month: "short",
     day: "numeric",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  });
+  }).format(date);
 }
 
 function formatDistanceKm(km) {
@@ -1477,7 +1515,7 @@ class SolarActivityCard extends HTMLElement {
                   <div class="solar-item-title">${esc(event.label)}</div>
                   <div class="solar-item-meta">${esc(event.meta || `${timeRange}-day window`)}</div>
                 </div>
-                <div class="solar-item-time">${esc(formatDateTime(event.stamp))}</div>
+                <div class="solar-item-time">${esc(formatDateTime(event.stamp, this._hass))}</div>
               </div>
             `).join("")
             : `<div class="solar-item"><div class="solar-dot" style="background:${ASTRO.info}"></div><div class="solar-copy"><div class="solar-item-title">No recent events</div><div class="solar-item-meta">No solar events recorded in the selected time range.</div></div><div class="solar-item-time">${timeRange}d</div></div>`}
@@ -1656,26 +1694,27 @@ class AstroHorizonCard extends HTMLElement {
           backdrop-filter: blur(6px);
         }
         .hz-times {
-          position: absolute;
-          left: 12px;
-          right: 12px;
-          bottom: 12px;
           display: grid;
-          grid-template-columns: repeat(3, 1fr);
+          grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 8px;
+          padding: 12px 12px 0;
         }
         .hz-time {
           padding: 8px 10px;
           border-radius: 12px;
-          background: rgba(255,255,255,0.12);
-          color: white;
+          background: rgba(var(--rgb-primary-text-color, 0,0,0), 0.05);
+          color: ${ASTRO.text1};
           text-align: center;
           font-size: 0.72rem;
-          backdrop-filter: blur(4px);
         }
         .hz-time-top { display: flex; align-items: center; justify-content: center; gap: 4px; }
         .hz-time-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.85; font-weight: 600; }
-        .hz-time strong { display: block; font-size: 0.85rem; margin-top: 3px; }
+        .hz-time strong { display: block; font-size: 0.85rem; margin-top: 3px; overflow-wrap: anywhere; }
+        ha-card { container-type: inline-size; }
+        @container (max-width: 280px) {
+          .hz-time { padding: 8px 4px; }
+          .hz-time-top { flex-wrap: wrap; }
+        }
         .hz-meta {
           display: flex;
           flex-wrap: wrap;
@@ -1709,18 +1748,17 @@ class AstroHorizonCard extends HTMLElement {
             </g>
           </svg>
           <div class="hz-state">${elevation >= 0 ? (rising ? "Rising" : "Setting") : "Night arc"}</div>
+        </div>
           ${this._config.show_times !== false ? `
             <div class="hz-times">
-              <div class="hz-time"><div class="hz-time-top"><span class="hz-time-label">Dawn</span> 🌅</div><strong>${formatTime(nextRise)}</strong></div>
-              <div class="hz-time"><div class="hz-time-top"><span class="hz-time-label">Noon</span> ☀️</div><strong>${formatTime(nextNoon)}</strong></div>
-              <div class="hz-time"><div class="hz-time-top"><span class="hz-time-label">Dusk</span> 🌇</div><strong>${formatTime(nextSet)}</strong></div>
+              <div class="hz-time"><div class="hz-time-top"><span class="hz-time-label">Sunrise</span> 🌅</div><strong>${esc(formatTime(nextRise, this._hass))}</strong></div>
+              <div class="hz-time"><div class="hz-time-top"><span class="hz-time-label">Noon</span> ☀️</div><strong>${esc(formatTime(nextNoon, this._hass))}</strong></div>
+              <div class="hz-time"><div class="hz-time-top"><span class="hz-time-label">Sunset</span> 🌇</div><strong>${esc(formatTime(nextSet, this._hass))}</strong></div>
             </div>
           ` : ""}
-        </div>
         <div class="hz-meta">
           ${this._config.show_elevation !== false ? `<span class="hz-pill"><strong>Elevation</strong>${elevation.toFixed(1)}°</span>` : ""}
           ${this._config.show_azimuth !== false ? `<span class="hz-pill"><strong>Azimuth</strong>${azimuth.toFixed(1)}°</span>` : ""}
-          ${this._config.show_times !== false ? `<span class="hz-pill"><strong>Sunset</strong>${formatTime(nextSet)}</span>` : ""}
         </div>
       </ha-card>
     `;
@@ -2103,7 +2141,7 @@ class SolarSystemCard extends HTMLElement {
         <div class="astro-header">
           <ha-icon icon="mdi:orbit"></ha-icon>
           <span class="astro-title">${esc(this._config.title || "Solar System Orrery")}</span>
-          ${this._config.show_date !== false ? `<span class="astro-badge">${esc(formatDate(date))}</span>` : ""}
+          ${this._config.show_date !== false ? `<span class="astro-badge">${esc(formatDate(date, this._hass))}</span>` : ""}
         </div>
         ${this._config.show_orrery !== false ? `<div class="orrery-wrap">
           <div class="orrery-zoom">
@@ -2261,7 +2299,7 @@ class RocketLaunchCard extends HTMLElement {
       vehicle: attrs.vehicle || attrs.rocket || attrs.rocket_name || attrs.launcher || "Vehicle TBD",
       padLocation,
       countdown: launchDate ? formatCountdown(launchDate) : "Date TBD",
-      dateLabel: launchDate ? formatDateTime(launchDate) : (approximateDate ? `${approximateDate} (estimated)` : "Date TBD"),
+      dateLabel: launchDate ? formatDateTime(launchDate, this._hass) : (approximateDate ? `${approximateDate} (estimated)` : "Date TBD"),
       weather: this._formatWeather(attrs),
       tags: [...new Set(tags)].slice(0, 4),
       media: attrs.media_link || attrs.video_url || attrs.stream_url || attrs.webcast || attrs.url || "",
@@ -2911,7 +2949,7 @@ class IssTrackerCard extends HTMLElement {
     if (lonEl) lonEl.textContent = `${displayPos.longitude.toFixed(4)}°`;
 
     const timeEl = this.shadowRoot.querySelector(".iss-time");
-    if (timeEl) timeEl.textContent = isStale ? "⚠ Last known position" : `Updated ${formatDateTime(displayPos.timestamp)}`;
+    if (timeEl) timeEl.textContent = isStale ? "⚠ Last known position" : `Updated ${formatDateTime(displayPos.timestamp, this._hass)}`;
     const selector = this.shadowRoot.querySelector(".iss-selector");
     if(selector && this._config.mode==="satellites") {
       const markup=`<select class="intel-select" aria-label="Select satellite">${this._satelliteEntities().map(id=>`<option value="${esc(id)}" ${id===this._entityId()?"selected":""}>${esc(getState(this._hass,id)?.attributes?.name || getState(this._hass,id)?.attributes?.friendly_name || id)}</option>`).join("")}</select>`;
@@ -3139,7 +3177,7 @@ class EarthObservationCard extends HTMLElement {
       stateObj,
       imageUrl: this._getImageUrl(view.entityId, stateObj),
       source: attrs.attribution || attrs.source_info || attrs.source || view.fallbackSource,
-      headline: formatDateTime(attrs.date || attrs.timestamp || stateObj.last_updated || stateObj.last_changed),
+      headline: formatDateTime(attrs.date || attrs.timestamp || stateObj.last_updated || stateObj.last_changed, this._hass),
       detail: attrs.caption || attrs.description || attrs.summary || attrs.sector || attrs.view || view.fallbackDetail,
     };
   }
@@ -3312,9 +3350,7 @@ function finiteValue(value, min = -Infinity, max = Infinity) {
 function localStamp(hass, value, date = true) {
   const parsed = parseDate(value);
   if (!parsed) return "Time unavailable";
-  return new Intl.DateTimeFormat(hass?.locale?.language || undefined, {
-    timeZone: hass?.config?.time_zone || "UTC",
-    ...(hass?.locale?.time_format === "24" ? {hourCycle:"h23"} : hass?.locale?.time_format === "12" ? {hourCycle:"h12"} : {}),
+  return dateFormatter(hass, {
     ...(date ? { month:"short", day:"numeric" } : {}),
     hour:"2-digit", minute:"2-digit",
   }).format(parsed);
@@ -3638,8 +3674,8 @@ class NightSkyHighlightsCard extends HTMLElement {
 
   _renderEclipses() {
     if (this._config.show_eclipses === false) return "";
-    const timeZone = this._hass.config?.time_zone || "UTC";
-    const formatter = new Intl.DateTimeFormat(this._hass.locale?.language || undefined, {
+    const timeZone = clockOptions(this._hass).timeZone;
+    const formatter = dateFormatter(this._hass, {
       timeZone, year: "numeric", month: "short", day: "numeric",
       hour: "2-digit", minute: "2-digit",
     });
@@ -3649,9 +3685,7 @@ class NightSkyHighlightsCard extends HTMLElement {
     };
     const shortDate = (value) => {
       const date = parseDate(value);
-      return date ? esc(date.toLocaleDateString(this._hass.locale?.language || undefined, {
-        timeZone, day: "numeric", month: "short", year: "numeric",
-      })) : "Unknown";
+      return date ? esc(formatDate(date, this._hass)) : "Unknown";
     };
     const states = ["solar", "lunar"].map((type) =>
       getState(this._hass, `sensor.nasa_astronomy_ephemeris_eclipses_${type}`));
@@ -3866,7 +3900,7 @@ class NightSkyHighlightsCard extends HTMLElement {
                 <div class="nsh-planet-row" style="opacity:${p.aboveMin ? 1 : 0.5}">
                   <span class="nsh-planet-icon">${this._getBodyIcon(p.name)}</span>
                   <span class="nsh-planet-name">${p.name}</span>
-                  ${p.visStart && p.visEnd && p.visStart !== "unknown" && p.visEnd !== "unknown" ? `<span class="nsh-planet-vis">${p.visStart}–${p.visEnd}</span>` : ''}
+                  ${p.visStart && p.visEnd && p.visStart !== "unknown" && p.visEnd !== "unknown" ? `<span class="nsh-planet-vis">${esc(formatTime(p.visStart, this._hass))}–${esc(formatTime(p.visEnd, this._hass))}</span>` : ''}
                   <span class="nsh-planet-alt">${p.altitude.toFixed(1)}°</span>
                 </div>
               `).join('') : '<div style="padding:8px;color:' + ASTRO.text2 + '">No planet sensors available</div>'}

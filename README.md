@@ -420,6 +420,12 @@ Follow the Sun's daily arc, sunrise, solar noon and sunset in one horizon
 view. It uses Home Assistant's built-in Sun entity. Set a title in the editor
 and use the same optional glass appearance as the other suite cards.
 
+**Local preview:** sunrise, noon and sunset sit below the graphic, not over
+the horizon. Across the suite, times follow your Home Assistant profile's
+clock format: 12-hour, 24-hour, language or system default. Timestamp displays
+also follow your profile's local or server time zone. No separate card setting
+is needed.
+
 ```yaml
 type: custom:astro-horizon-card
 sun_entity: sun.sun
