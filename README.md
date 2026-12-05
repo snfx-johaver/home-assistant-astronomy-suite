@@ -112,6 +112,16 @@ All cards are prefixed **"ASS"** in the card picker for easy discovery.
 - ✅ Cards JS auto-deployed and auto-registered on setup
 - ✅ Separate integration domain — no shared state
 
+### New in 2.0.2: bearings, clocks and a roomier forecast
+
+- Sky Map's east/west labels now match the plotted bearings. Jupiter stayed
+  put; the compass got its act together.
+- Lunar cards use the suite's Moon data by default. No extra Moon integration.
+- The Observation Planner fits the whole forecast without sideways scrolling
+  or inflatable fonts.
+- All card times follow Home Assistant's clock and time-zone preferences.
+- Sunrise, noon and sunset sit below the Horizon graphic, not on top of it.
+
 ### 🧩 New in 2.0.1: smaller cards, same sky
 
 Want just eclipses beside your weather card? Add **Night Sky Highlights**, open
@@ -421,7 +431,7 @@ Follow the Sun's daily arc, sunrise, solar noon and sunset in one horizon
 view. It uses Home Assistant's built-in Sun entity. Set a title in the editor
 and use the same optional glass appearance as the other suite cards.
 
-**Local preview:** sunrise, noon and sunset sit below the graphic, not over
+Sunrise, noon and sunset sit below the graphic, not over
 the horizon. Across the suite, times follow your Home Assistant profile's
 clock format: 12-hour, 24-hour, language or system default. Timestamp displays
 also follow your profile's local or server time zone. No separate card setting

@@ -1,8 +1,6 @@
 # Changelog
 
-## Unreleased - local preview
-
-### Prepared, not yet deployed
+## 2.0.2 - 2026-12-05
 
 - Sky Map's east/west labels now match the plotted bearings and north-up
   house map. No planets were moved in the making of this fix.
@@ -10,8 +8,6 @@
   Moon integration. Existing phase-entity selections still work.
 - The Observation Planner fits the full forecast without sideways scrolling.
   Text stays the same size when the card grows.
-
-### Already previewed locally
 
 - All card times follow Home Assistant's 12/24-hour clock preference, including
   system and language defaults. Timestamp displays also respect the profile's
