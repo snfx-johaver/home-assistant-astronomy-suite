@@ -84,7 +84,7 @@ test("lunar sections are independently reusable, including without distance data
 test("planner score, conditions and targets can be shown separately", () => {
   const card = new bindings.ObservationPlannerCard();
   const keys = ["show_summary", "show_forecast", "show_targets"];
-  const markers = [/class="intel-score"/, /class="intel-scroll"/, /class="intel-targets"/];
+  const markers = [/class="intel-score"/, /class="planner-forecast"/, /class="intel-targets"/];
   const hass = makeHass({ [entity]: makeState("80", {
     forecast: [row], windows: { stargazing: { start: future, end } },
     targets: [{ name: "Mars", peak: future, altitude: 45 }],
@@ -250,7 +250,7 @@ test("event ribbon reuses eclipse reference and exposes local peak", () => {
 
 test("lunar card consumes real phase times without requiring another Moon integration", () => {
   const card=new bindings.AstroLunarCard();
-  card.setConfig({moon_entity:"sensor.moon_phase"});
+  card.setConfig({});
   card.hass=makeHass({"sensor.nasa_astronomy_ephemeris_moon_illumination_pct":makeState("50",{
     phase_longitude:90,illumination_pct:50,distance_km:380000,age_days:7.4,
     angular_diameter_arcmin:31.4,phases:[{title:"Full Moon",time:future,angle:180}],
@@ -259,6 +259,41 @@ test("lunar card consumes real phase times without requiring another Moon integr
   assert.match(card.shadowRoot.innerHTML,/380/);
   assert.match(card.shadowRoot.innerHTML,/Perigee/);
   assert.doesNotMatch(card.shadowRoot.innerHTML,/~\d+d|NaN|Invalid Date/);
+});
+
+test("lunar defaults use suite data and preserve explicitly configured legacy phases", () => {
+  const editor = new bindings.AstroLunarCardEditor();
+  editor.setConfig({});
+  assert.equal(editor._config.moon_entity, "");
+  assert.equal(bindings.AstroLunarCard.getStubConfig().moon_entity, "");
+  const card = new bindings.AstroLunarCard();
+  card.setConfig({ moon_entity: "sensor.my_moon" });
+  card.hass = makeHass({ "sensor.my_moon": makeState("full_moon") });
+  assert.match(card.shadowRoot.innerHTML, /Full moon/);
+  card.setConfig({});
+  card.hass = makeHass({});
+  assert.match(card.shadowRoot.innerHTML, /Select the suite's Moon illumination entity/);
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /sensor\.moon_phase/);
+});
+
+test("planner fits every forecast hour into fixed-font tracks, retaining unknowns and risks", () => {
+  for (const hours of [24, 48]) {
+    const forecast = Array.from({ length: hours }, (_, index) => ({
+      ...row, time: new Date(Date.parse(future) + index * 3600000).toISOString(),
+      cloud_cover: index === hours - 1 ? null : 10,
+      fog_risk: index === hours - 1 ? 75 : 0,
+    }));
+    const card = new bindings.ObservationPlannerCard();
+    card.setConfig({ hours, show_summary: false });
+    card.hass = makeHass({ [entity]: makeState("80", { forecast }) });
+    const html = card.shadowRoot.innerHTML;
+    assert.equal((html.match(/class="planner-cell(?: [^"]*)?"/g) || []).length, hours * 9);
+    assert.match(html, /Clouds: Unknown/);
+    assert.match(html, /Wind, fog or rain risk/);
+    assert.match(html, /repeat\(var\(--planner-hours\),minmax\(0,1fr\)\)/);
+    assert.doesNotMatch(html.slice(html.indexOf('<ha-card')), /<svg|intel-scroll/);
+    assert.match(html, /font-size:\.72rem/);
+  }
 });
 
 test("solar forecast distinguishes local activity from unknown viewing conditions", () => {

@@ -64,6 +64,31 @@ function dskHeader(title, icon, { subtitle = "", badge = "" } = {}) {
   return `<div class="dsk-header"><ha-icon icon="${icon}"></ha-icon><div class="dsk-heading"><div class="dsk-title">${dskEsc(title)}</div>${subtitle ? `<div class="dsk-subtitle">${dskEsc(subtitle)}</div>` : ""}</div>${badge ? `<span class="dsk-badge">${dskEsc(badge)}</span>` : ""}</div>`;
 }
 
+const DSK_TIME_FORMATTERS = new Map();
+function dskFormatTime(hass, value) {
+  const preference = hass?.locale?.time_format;
+  const language = hass?.locale?.language || undefined;
+  const clock = typeof value === "string" && /^(\d{1,2}):(\d{2})$/.exec(value);
+  if (clock && (Number(clock[1]) > 23 || Number(clock[2]) > 59)) return "--:--";
+  // Transit sensors already contain a clock time; do not shift it a second time.
+  const date = clock ? new Date(Date.UTC(2000, 0, 1, Number(clock[1]), Number(clock[2])))
+    : value instanceof Date ? value : null;
+  if (!date || Number.isNaN(date.getTime())) return "--:--";
+  const timeZone = clock ? "UTC" : hass?.locale?.time_zone === "local"
+    ? Intl.DateTimeFormat().resolvedOptions().timeZone || hass?.config?.time_zone || "UTC"
+    : hass?.config?.time_zone || "UTC";
+  const key = JSON.stringify([language, preference, timeZone]);
+  if (!DSK_TIME_FORMATTERS.has(key)) {
+    const hour12 = preference === "12" ? true : preference === "24" ? false
+      : new Intl.DateTimeFormat(preference === "language" ? language : undefined, { hour: "numeric" }).resolvedOptions().hour12;
+    if (DSK_TIME_FORMATTERS.size >= 32) DSK_TIME_FORMATTERS.delete(DSK_TIME_FORMATTERS.keys().next().value);
+    DSK_TIME_FORMATTERS.set(key, new Intl.DateTimeFormat(language, {
+      timeZone, hourCycle: hour12 ? "h12" : "h23", hour: "2-digit", minute: "2-digit",
+    }));
+  }
+  return DSK_TIME_FORMATTERS.get(key).format(date);
+}
+
 function dskVisClass(score) {
   if (score == null || isNaN(score)) return "dsk-vis-yellow";
   if (score > 70) return "dsk-vis-green";
@@ -392,7 +417,7 @@ class NightSkyHighlights2Card extends HTMLElement {
       }
     }
 
-    this.shadowRoot.innerHTML = `<style>${NSH2_STYLES}</style><ha-card><div class="dsk-card">${dskHeader(this._config.title, "mdi:weather-night", { subtitle: `Updated ${new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}` })}<div class="nsh2-grid">${tiles.join("")}</div></div></ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${NSH2_STYLES}</style><ha-card><div class="dsk-card">${dskHeader(this._config.title, "mdi:weather-night", { subtitle: `Updated ${dskFormatTime(this._hass, new Date())}` })}<div class="nsh2-grid">${tiles.join("")}</div></div></ha-card>`;
   }
   getCardSize() {
     const count = Object.keys(NSH2_SECTIONS).filter(key => this._config[key] !== false).length;
@@ -482,7 +507,7 @@ class DsoTonightTableCard extends HTMLElement {
 
       const az = azState ? parseFloat(azState.state) : 0;
       const visible = visState ? visState.state === "Yes" : alt > 15;
-      const transit = transitState ? transitState.state : "";
+      const transit = dskFormatTime(this._hass, transitState?.state);
       const score = s.attributes?.score || 0;
       const magnitude = Number(s.attributes?.magnitude);
       const type = s.attributes?.type || "";
@@ -518,7 +543,7 @@ class DsoTonightTableCard extends HTMLElement {
         const magnitudeCell = this._config.show_magnitude === false
           ? ""
           : `<td>${Number.isFinite(r.magnitude) ? r.magnitude.toFixed(1) : "—"}</td>`;
-        tableHtml += `<tr><td><strong>${r.name}</strong><br><span style="font-size:0.8em;color:var(--secondary-text-color)">${r.constellation}</span></td><td>${r.alt}°</td><td>${r.az}°</td><td>${r.transit}</td>${magnitudeCell}<td><span class="dso-type-badge">${r.type}</span></td><td><span class="dso-score-dot" style="background:${dotColor}"></span>${r.score}</td></tr>`;
+        tableHtml += `<tr><td><strong>${r.name}</strong><br><span style="font-size:0.8em;color:var(--secondary-text-color)">${r.constellation}</span></td><td>${r.alt}°</td><td>${r.az}°</td><td>${dskEsc(r.transit)}</td>${magnitudeCell}<td><span class="dso-type-badge">${r.type}</span></td><td><span class="dso-score-dot" style="background:${dotColor}"></span>${r.score}</td></tr>`;
       }
       tableHtml += `</tbody></table>`;
     } else {
@@ -671,8 +696,8 @@ class DsoYardMapCard extends HTMLElement {
     const cardinals = `
       <text x="${cx}" y="14" text-anchor="middle" fill="#ffffff80" font-size="10">N</text>
       <text x="${cx}" y="${size - 6}" text-anchor="middle" fill="#ffffff80" font-size="10">S</text>
-      <text x="8" y="${cy + 4}" text-anchor="middle" fill="#ffffff80" font-size="10">E</text>
-      <text x="${size - 8}" y="${cy + 4}" text-anchor="middle" fill="#ffffff80" font-size="10">W</text>
+      <text x="8" y="${cy + 4}" text-anchor="middle" fill="#ffffff80" font-size="10">W</text>
+      <text x="${size - 8}" y="${cy + 4}" text-anchor="middle" fill="#ffffff80" font-size="10">E</text>
     `;
 
     // Altitude rings

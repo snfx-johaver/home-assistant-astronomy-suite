@@ -290,28 +290,66 @@ function parseDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function formatDate(dateLike) {
-  const date = parseDate(dateLike);
-  if (!date) return "Unknown";
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+const CLOCK_HOUR_CYCLES = new Map();
+function clockOptions(hass) {
+  const preference = hass?.locale?.time_format;
+  const language = hass?.locale?.language || undefined;
+  const key = JSON.stringify([preference, language]);
+  if (!CLOCK_HOUR_CYCLES.has(key)) {
+    const hour12 = preference === "12" ? true : preference === "24" ? false
+      : new Intl.DateTimeFormat(preference === "language" ? language : undefined, { hour: "numeric" }).resolvedOptions().hour12;
+    if (CLOCK_HOUR_CYCLES.size >= 32) CLOCK_HOUR_CYCLES.delete(CLOCK_HOUR_CYCLES.keys().next().value);
+    CLOCK_HOUR_CYCLES.set(key, hour12 ? "h12" : "h23");
+  }
+  return {
+    hourCycle: CLOCK_HOUR_CYCLES.get(key),
+    timeZone: hass?.locale?.time_zone === "local"
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone || hass?.config?.time_zone || "UTC"
+      : hass?.config?.time_zone || "UTC",
+  };
 }
 
-function formatTime(dateLike) {
+const DATE_FORMATTERS = new Map();
+function dateFormatter(hass, options) {
+  const language = hass?.locale?.language || undefined;
+  const settings = { ...clockOptions(hass), ...options };
+  const key = JSON.stringify([language, settings]);
+  if (!DATE_FORMATTERS.has(key)) {
+    if (DATE_FORMATTERS.size >= 32) DATE_FORMATTERS.delete(DATE_FORMATTERS.keys().next().value);
+    DATE_FORMATTERS.set(key, new Intl.DateTimeFormat(language, settings));
+  }
+  return DATE_FORMATTERS.get(key);
+}
+
+function formatDate(dateLike, hass) {
+  const date = parseDate(dateLike);
+  if (!date) return "Unknown";
+  return dateFormatter(hass, { month: "short", day: "numeric", year: "numeric" }).format(date);
+}
+
+function formatTime(dateLike, hass) {
+  // Clock-only sensors have no date: change notation without shifting the hour.
+  const clock = typeof dateLike === "string" && /^(\d{1,2}):(\d{2})$/.exec(dateLike);
+  if (clock) {
+    if (Number(clock[1]) > 23 || Number(clock[2]) > 59) return "--:--";
+    return dateFormatter(hass, { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })
+      .format(new Date(Date.UTC(2000, 0, 1, Number(clock[1]), Number(clock[2]))));
+  }
   const date = parseDate(dateLike);
   if (!date) return "--:--";
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return dateFormatter(hass, { hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
-function formatDateTime(dateLike) {
+function formatDateTime(dateLike, hass) {
   const date = parseDate(dateLike);
   if (!date) return "Unknown";
-  return date.toLocaleString([], {
+  return dateFormatter(hass, {
     month: "short",
     day: "numeric",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  });
+  }).format(date);
 }
 
 function formatDistanceKm(km) {
@@ -1477,7 +1515,7 @@ class SolarActivityCard extends HTMLElement {
                   <div class="solar-item-title">${esc(event.label)}</div>
                   <div class="solar-item-meta">${esc(event.meta || `${timeRange}-day window`)}</div>
                 </div>
-                <div class="solar-item-time">${esc(formatDateTime(event.stamp))}</div>
+                <div class="solar-item-time">${esc(formatDateTime(event.stamp, this._hass))}</div>
               </div>
             `).join("")
             : `<div class="solar-item"><div class="solar-dot" style="background:${ASTRO.info}"></div><div class="solar-copy"><div class="solar-item-title">No recent events</div><div class="solar-item-meta">No solar events recorded in the selected time range.</div></div><div class="solar-item-time">${timeRange}d</div></div>`}
@@ -1656,26 +1694,27 @@ class AstroHorizonCard extends HTMLElement {
           backdrop-filter: blur(6px);
         }
         .hz-times {
-          position: absolute;
-          left: 12px;
-          right: 12px;
-          bottom: 12px;
           display: grid;
-          grid-template-columns: repeat(3, 1fr);
+          grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 8px;
+          padding: 12px 12px 0;
         }
         .hz-time {
           padding: 8px 10px;
           border-radius: 12px;
-          background: rgba(255,255,255,0.12);
-          color: white;
+          background: rgba(var(--rgb-primary-text-color, 0,0,0), 0.05);
+          color: ${ASTRO.text1};
           text-align: center;
           font-size: 0.72rem;
-          backdrop-filter: blur(4px);
         }
         .hz-time-top { display: flex; align-items: center; justify-content: center; gap: 4px; }
         .hz-time-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.85; font-weight: 600; }
-        .hz-time strong { display: block; font-size: 0.85rem; margin-top: 3px; }
+        .hz-time strong { display: block; font-size: 0.85rem; margin-top: 3px; overflow-wrap: anywhere; }
+        ha-card { container-type: inline-size; }
+        @container (max-width: 280px) {
+          .hz-time { padding: 8px 4px; }
+          .hz-time-top { flex-wrap: wrap; }
+        }
         .hz-meta {
           display: flex;
           flex-wrap: wrap;
@@ -1709,18 +1748,17 @@ class AstroHorizonCard extends HTMLElement {
             </g>
           </svg>
           <div class="hz-state">${elevation >= 0 ? (rising ? "Rising" : "Setting") : "Night arc"}</div>
+        </div>
           ${this._config.show_times !== false ? `
             <div class="hz-times">
-              <div class="hz-time"><div class="hz-time-top"><span class="hz-time-label">Dawn</span> 🌅</div><strong>${formatTime(nextRise)}</strong></div>
-              <div class="hz-time"><div class="hz-time-top"><span class="hz-time-label">Noon</span> ☀️</div><strong>${formatTime(nextNoon)}</strong></div>
-              <div class="hz-time"><div class="hz-time-top"><span class="hz-time-label">Dusk</span> 🌇</div><strong>${formatTime(nextSet)}</strong></div>
+              <div class="hz-time"><div class="hz-time-top"><span class="hz-time-label">Sunrise</span> 🌅</div><strong>${esc(formatTime(nextRise, this._hass))}</strong></div>
+              <div class="hz-time"><div class="hz-time-top"><span class="hz-time-label">Noon</span> ☀️</div><strong>${esc(formatTime(nextNoon, this._hass))}</strong></div>
+              <div class="hz-time"><div class="hz-time-top"><span class="hz-time-label">Sunset</span> 🌇</div><strong>${esc(formatTime(nextSet, this._hass))}</strong></div>
             </div>
           ` : ""}
-        </div>
         <div class="hz-meta">
           ${this._config.show_elevation !== false ? `<span class="hz-pill"><strong>Elevation</strong>${elevation.toFixed(1)}°</span>` : ""}
           ${this._config.show_azimuth !== false ? `<span class="hz-pill"><strong>Azimuth</strong>${azimuth.toFixed(1)}°</span>` : ""}
-          ${this._config.show_times !== false ? `<span class="hz-pill"><strong>Sunset</strong>${formatTime(nextSet)}</span>` : ""}
         </div>
       </ha-card>
     `;
@@ -1741,7 +1779,7 @@ const LUNAR_SECTIONS = {
 class AstroLunarCardEditor extends AstroEditorBase {
   setConfig(config) {
     super.setConfig({
-      moon_entity: "sensor.moon_phase",
+      moon_entity: "",
       intelligence_entity: "sensor.nasa_astronomy_ephemeris_moon_illumination_pct",
       title: "",
       show_next_phases: true,
@@ -1753,7 +1791,7 @@ class AstroLunarCardEditor extends AstroEditorBase {
 
   _editorTemplate() {
     return `
-      <ha-entity-picker id="moon_entity" label="Moon phase entity"></ha-entity-picker>
+      <ha-entity-picker id="moon_entity" label="Moon phase entity (optional, from another integration)"></ha-entity-picker>
       <ha-entity-picker id="intelligence_entity" label="Moon intelligence (illumination entity)"></ha-entity-picker>
       <div class="astro-input-wrap"><label for="title">Card title</label><input type="text" id="title" placeholder="Leave empty for default" /></div>
       <label class="switch-row"><span>Show next phases</span><ha-switch id="show_next_phases"></ha-switch></label>
@@ -1771,7 +1809,7 @@ class AstroLunarCardEditor extends AstroEditorBase {
   }
 
   _syncValues() {
-    setPickerValue(this.shadowRoot, "moon_entity", this._hass, this._config.moon_entity || "sensor.moon_phase");
+    setPickerValue(this.shadowRoot, "moon_entity", this._hass, this._config.moon_entity || "");
     setPickerValue(this.shadowRoot, "intelligence_entity", this._hass, this._config.intelligence_entity || "sensor.nasa_astronomy_ephemeris_moon_illumination_pct");
     setTextValue(this.shadowRoot, "title", this._config.title || "");
     setSwitchValue(this.shadowRoot, "show_next_phases", this._config.show_next_phases !== false);
@@ -1790,7 +1828,7 @@ class AstroLunarCard extends HTMLElement {
   static getConfigElement() { return document.createElement("astro-lunar-card-editor"); }
   static getStubConfig() {
     return {
-      moon_entity: "sensor.moon_phase",
+      moon_entity: "",
       intelligence_entity: "sensor.nasa_astronomy_ephemeris_moon_illumination_pct",
       title: "",
       show_next_phases: true,
@@ -1800,7 +1838,6 @@ class AstroLunarCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config.moon_entity) throw new Error("You must define a moon_entity");
     this._config = { ...AstroLunarCard.getStubConfig(), ...config };
   }
 
@@ -1814,7 +1851,7 @@ class AstroLunarCard extends HTMLElement {
     const intelligence = getState(this._hass, this._config.intelligence_entity);
     const details = intelligence?.attributes || {};
     if (!stateObj && !intelligence) {
-      this.shadowRoot.innerHTML = renderErrorCard(`Entity not found: ${this._config.moon_entity}`);
+      this.shadowRoot.innerHTML = renderErrorCard(`Moon data not found. Select the suite's Moon illumination entity in the editor.`);
       return;
     }
 
@@ -2103,7 +2140,7 @@ class SolarSystemCard extends HTMLElement {
         <div class="astro-header">
           <ha-icon icon="mdi:orbit"></ha-icon>
           <span class="astro-title">${esc(this._config.title || "Solar System Orrery")}</span>
-          ${this._config.show_date !== false ? `<span class="astro-badge">${esc(formatDate(date))}</span>` : ""}
+          ${this._config.show_date !== false ? `<span class="astro-badge">${esc(formatDate(date, this._hass))}</span>` : ""}
         </div>
         ${this._config.show_orrery !== false ? `<div class="orrery-wrap">
           <div class="orrery-zoom">
@@ -2261,7 +2298,7 @@ class RocketLaunchCard extends HTMLElement {
       vehicle: attrs.vehicle || attrs.rocket || attrs.rocket_name || attrs.launcher || "Vehicle TBD",
       padLocation,
       countdown: launchDate ? formatCountdown(launchDate) : "Date TBD",
-      dateLabel: launchDate ? formatDateTime(launchDate) : (approximateDate ? `${approximateDate} (estimated)` : "Date TBD"),
+      dateLabel: launchDate ? formatDateTime(launchDate, this._hass) : (approximateDate ? `${approximateDate} (estimated)` : "Date TBD"),
       weather: this._formatWeather(attrs),
       tags: [...new Set(tags)].slice(0, 4),
       media: attrs.media_link || attrs.video_url || attrs.stream_url || attrs.webcast || attrs.url || "",
@@ -2911,7 +2948,7 @@ class IssTrackerCard extends HTMLElement {
     if (lonEl) lonEl.textContent = `${displayPos.longitude.toFixed(4)}°`;
 
     const timeEl = this.shadowRoot.querySelector(".iss-time");
-    if (timeEl) timeEl.textContent = isStale ? "⚠ Last known position" : `Updated ${formatDateTime(displayPos.timestamp)}`;
+    if (timeEl) timeEl.textContent = isStale ? "⚠ Last known position" : `Updated ${formatDateTime(displayPos.timestamp, this._hass)}`;
     const selector = this.shadowRoot.querySelector(".iss-selector");
     if(selector && this._config.mode==="satellites") {
       const markup=`<select class="intel-select" aria-label="Select satellite">${this._satelliteEntities().map(id=>`<option value="${esc(id)}" ${id===this._entityId()?"selected":""}>${esc(getState(this._hass,id)?.attributes?.name || getState(this._hass,id)?.attributes?.friendly_name || id)}</option>`).join("")}</select>`;
@@ -3139,7 +3176,7 @@ class EarthObservationCard extends HTMLElement {
       stateObj,
       imageUrl: this._getImageUrl(view.entityId, stateObj),
       source: attrs.attribution || attrs.source_info || attrs.source || view.fallbackSource,
-      headline: formatDateTime(attrs.date || attrs.timestamp || stateObj.last_updated || stateObj.last_changed),
+      headline: formatDateTime(attrs.date || attrs.timestamp || stateObj.last_updated || stateObj.last_changed, this._hass),
       detail: attrs.caption || attrs.description || attrs.summary || attrs.sector || attrs.view || view.fallbackDetail,
     };
   }
@@ -3312,9 +3349,7 @@ function finiteValue(value, min = -Infinity, max = Infinity) {
 function localStamp(hass, value, date = true) {
   const parsed = parseDate(value);
   if (!parsed) return "Time unavailable";
-  return new Intl.DateTimeFormat(hass?.locale?.language || undefined, {
-    timeZone: hass?.config?.time_zone || "UTC",
-    ...(hass?.locale?.time_format === "24" ? {hourCycle:"h23"} : hass?.locale?.time_format === "12" ? {hourCycle:"h12"} : {}),
+  return dateFormatter(hass, {
     ...(date ? { month:"short", day:"numeric" } : {}),
     hour:"2-digit", minute:"2-digit",
   }).format(parsed);
@@ -3415,13 +3450,12 @@ class ObservationPlannerCard extends HTMLElement {
     const rows = this._rows;
     const score = rows.length ? finiteValue(rows[0].scores?.[mode],0,100) : null;
     const window = data.windows?.[mode] || (mode === "stargazing" ? data.best_window : null);
-    const width = 680 / Math.max(1,rows.length);
     const targets = safeArray(data.targets).slice(0,5).filter(target=>target && parseDate(target.peak));
-    const targetRibbon = this._config.show_targets!==false && rows.length && window && mode==="stargazing" && targets.length ? `<svg viewBox="0 0 800 ${35+targets.length*28}" role="img" aria-label="Best Tonight target peaks within the highlighted observing window"><text x="0" y="16">Target peaks</text>${targets.map((target,index)=>{
+    const targetRibbon = this._config.show_targets!==false && rows.length && window && mode==="stargazing" && targets.length ? `<div class="planner-peaks" aria-label="Best Tonight target peaks within the highlighted observing window">${targets.map(target=>{
       const hour=(parseDate(target.peak).getTime()-parseDate(rows[0]?.time).getTime())/3600000;
-      const x=clamp(100+(hour+.5)*width,100,780), y=38+index*28;
-      return `<path d="M100 ${y}H780" stroke="${ASTRO.divider}"/><circle cx="${x}" cy="${y}" r="5" fill="${ASTRO.accent}"><title>${esc(target.name)} · ${esc(localStamp(this._hass,target.peak))} · ${finiteValue(target.altitude,0,90)??"—"}°</title></circle><text x="${x<500?x+10:x-10}" y="${y+4}" text-anchor="${x<500?"start":"end"}">${esc(target.name)}</text>`;
-    }).join("")}</svg>`:"";
+      const position=clamp((hour+.5)/rows.length*100,0,100);
+      return `<div class="planner-row"><span class="planner-label" title="${esc(target.name)}">${esc(target.name)}</span><div class="planner-peak-track"><span class="planner-peak" style="left:${position}%" title="${esc(target.name)} · ${esc(localStamp(this._hass,target.peak))} · ${finiteValue(target.altitude,0,90)??"—"}°"></span></div></div>`;
+    }).join("")}</div>`:"";
     const strips = [
       ["Clouds", row=>finiteValue(row.cloud_cover,0,100), true],
       ["Low", row=>finiteValue(row.cloud_cover_low,0,100), true],
@@ -3431,25 +3465,43 @@ class ObservationPlannerCard extends HTMLElement {
       ["Clarity*", row=>finiteValue(row.transparency_estimate,0,100), false],
       ["Moonlight", row=>finiteValue(row.moon_interference,0,100), true],
     ];
-    const ribbon = rows.length ? `<div class="intel-scroll" tabindex="0" aria-label="Scrollable hourly observing forecast"><svg viewBox="0 0 800 275" role="img" aria-label="Hourly darkness, cloud layers, seeing, clarity and moonlight">
-      ${rows.map((row,index)=>{
-        const x=100+index*width;
+    const forecastRow = (label, cells, className = "") => `<div class="planner-row ${className}"><span class="planner-label">${label}</span><div class="planner-cells" style="--planner-hours:${rows.length}">${cells}</div></div>`;
+    const tickStep = rows.length > 24 ? 12 : rows.length > 12 ? 6 : 4;
+    const ribbon = rows.length ? `<div class="planner-forecast" role="group" aria-label="Hourly darkness, cloud layers, seeing, clarity and moonlight">
+      <div class="planner-row"><span class="planner-label">Time</span><div class="planner-times">${rows.map((row,index)=>index%Math.max(1,tickStep/2)===0?`<span class="planner-time ${index%tickStep===0?"planner-time-major":""}" style="left:${index/rows.length*100}%" title="${esc(localStamp(this._hass,row.time))}">${esc(localStamp(this._hass,row.time,false))}</span>`:"").join("")}</div></div>
+      ${forecastRow("Darkness", rows.map(row=>{
+        const sun=finiteValue(row.sun_altitude,-90,90);
+        return `<span class="planner-cell" style="background:${sun===null?ASTRO.divider:row.astronomical_darkness===true ? "#151d39" : sun < -6 ? "#5c6bc0" : "#ffc107"};opacity:.8" title="${esc(localStamp(this._hass,row.time))} · ${sun===null?"Unknown darkness":row.astronomical_darkness ? "Dark sky" : "Twilight or daylight"}"></span>`;
+      }).join(""))}
+      ${forecastRow("Quality", rows.map(row=>{
         const value=finiteValue(row.scores?.[mode],0,100);
         const good=window && row.time>=window.start && row.time<window.end;
-        const sun=finiteValue(row.sun_altitude,-90,90);
-        return `<rect x="${x}" y="20" width="${width}" height="30" fill="${sun===null?ASTRO.divider:row.astronomical_darkness===true ? "#151d39" : sun < -6 ? "#5c6bc0" : "#ffc107"}" opacity=".8"><title>${esc(localStamp(this._hass,row.time))} · ${sun===null?"Unknown darkness":row.astronomical_darkness ? "Dark sky" : "Twilight or daylight"}</title></rect>
-          <rect x="${x}" y="58" width="${width-1}" height="25" fill="${statusColor(value)}" opacity="${good?1:.55}"><title>${value===null?"Unknown":value+"/100"} · ${esc(row.limiting_factor)}</title></rect>
-          ${good?`<path d="M${x} 89h${width}" stroke="${ASTRO.success}" stroke-width="4"/>`:""}
-          ${index%4===0?`<text x="${x}" y="14">${esc(localStamp(this._hass,row.time,false))}</text>`:""}`;
-      }).join("")}
-      <text x="0" y="39">Darkness</text><text x="0" y="76">Quality</text>
-      ${strips.map(([label,get,inverse],line)=>`<text x="0" y="${111+line*22}">${label}</text>${rows.map((row,index)=>{
+        return `<span class="planner-cell ${good?"planner-good":""}" style="background:${statusColor(value)};opacity:${good?1:.55}" title="${esc(localStamp(this._hass,row.time))} · ${value===null?"Unknown":value+"/100"} · ${esc(row.limiting_factor)}"></span>`;
+      }).join(""), "planner-quality")}
+      ${strips.map(([label,get,inverse])=>forecastRow(label, rows.map(row=>{
         const value=get(row), severity=value===null?null:inverse?value:100-value;
-        return `<rect x="${100+index*width}" y="${98+line*22}" width="${width-1}" height="17" rx="2" fill="${severity===null?ASTRO.divider:severity>70?ASTRO.warning:ASTRO.info}" opacity="${severity===null?.3:.2+severity/125}"><title>${esc(localStamp(this._hass,row.time))} · ${label}: ${value===null?"Unknown":value+"%"}</title></rect>`;
-      }).join("")}`).join("")}
-      ${rows.map((row,index)=>(finiteValue(row.fog_risk,0,100)>=50 || finiteValue(row.wind_gusts_10m,0,150)>=10 || finiteValue(row.precipitation_probability,0,100)>=50)?`<text x="${100+index*width}" y="265" fill="${ASTRO.warning}">!<title>Wind, fog or rain risk</title></text>`:"").join("")}
-    </svg>${targetRibbon}</div>`:"";
-    this.shadowRoot.innerHTML=`<style>${BASE_STYLES}${INTELLIGENCE_STYLES}</style><ha-card class="astro-card">
+        return `<span class="planner-cell" style="background:${severity===null?ASTRO.divider:severity>70?ASTRO.warning:ASTRO.info};opacity:${severity===null?.3:.2+severity/125}" title="${esc(localStamp(this._hass,row.time))} · ${label}: ${value===null?"Unknown":value+"%"}"></span>`;
+      }).join(""))).join("")}
+      ${forecastRow("Risks",rows.map(row=>(finiteValue(row.fog_risk,0,100)>=50 || finiteValue(row.wind_gusts_10m,0,150)>=10 || finiteValue(row.precipitation_probability,0,100)>=50)?`<span class="planner-risk" title="${esc(localStamp(this._hass,row.time))} · Wind, fog or rain risk">!</span>`:'<span></span>').join(""))}
+      ${targetRibbon}</div>`:"";
+    this.shadowRoot.innerHTML=`<style>${BASE_STYLES}${INTELLIGENCE_STYLES}
+      .planner-forecast { padding:4px 0; }
+      .planner-row { display:grid; grid-template-columns:64px minmax(0,1fr); gap:6px; align-items:center; margin-bottom:5px; font-size:.72rem; }
+      .planner-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:${ASTRO.text2}; }
+      .planner-cells { display:grid; grid-template-columns:repeat(var(--planner-hours),minmax(0,1fr)); gap:1px; min-width:0; }
+      .planner-cell { display:block; height:17px; border-radius:2px; }
+      .planner-quality { margin-bottom:10px; }
+      .planner-good { box-shadow:0 4px 0 ${ASTRO.success}; }
+      .planner-times { position:relative; height:32px; min-width:0; }
+      .planner-time { position:absolute; top:0; display:none; max-width:25%; overflow-wrap:anywhere; color:${ASTRO.text2}; font-size:.68rem; line-height:1.2; }
+      .planner-time-major { display:block; }
+      .planner-risk { color:${ASTRO.warning}; text-align:center; overflow:hidden; }
+      .planner-peaks { margin-top:8px; }
+      .planner-peak-track { position:relative; height:20px; margin:0 5px; }
+      .planner-peak-track::before { content:""; position:absolute; inset:9px 0 auto; border-top:1px solid ${ASTRO.divider}; }
+      .planner-peak { position:absolute; top:5px; width:10px; height:10px; border-radius:50%; background:${ASTRO.accent}; transform:translateX(-50%); }
+      @container (min-width:600px) { .planner-time { display:block; max-width:12.5%; } }
+    </style><ha-card class="astro-card">
       <div class="astro-header"><ha-icon icon="mdi:telescope"></ha-icon><span class="astro-title">${esc(this._config.title)}</span>${data.stale?'<span class="astro-badge warn">Cached forecast</span>':""}</div>
       ${Object.keys(PLANNER_SECTIONS).some(key => this._config[key] !== false) ? `<div class="intel-panel">
         ${this._config.show_summary !== false ? `<div class="intel-score" style="--intel-status:${statusColor(score)}"><svg viewBox="0 0 100 100" role="img" aria-label="${score===null?"Observing quality unknown":score+" out of 100"}"><circle cx="50" cy="50" r="40" fill="none" stroke="${ASTRO.divider}" stroke-width="7"/><circle cx="50" cy="50" r="40" fill="none" stroke="${statusColor(score)}" stroke-width="7" stroke-dasharray="${(score??0)*2.513} 251.3" transform="rotate(-90 50 50)"/><text x="50" y="57" text-anchor="middle" style="font-size:24px;fill:${ASTRO.text1}">${score??"—"}</text></svg>
@@ -3638,8 +3690,8 @@ class NightSkyHighlightsCard extends HTMLElement {
 
   _renderEclipses() {
     if (this._config.show_eclipses === false) return "";
-    const timeZone = this._hass.config?.time_zone || "UTC";
-    const formatter = new Intl.DateTimeFormat(this._hass.locale?.language || undefined, {
+    const timeZone = clockOptions(this._hass).timeZone;
+    const formatter = dateFormatter(this._hass, {
       timeZone, year: "numeric", month: "short", day: "numeric",
       hour: "2-digit", minute: "2-digit",
     });
@@ -3649,9 +3701,7 @@ class NightSkyHighlightsCard extends HTMLElement {
     };
     const shortDate = (value) => {
       const date = parseDate(value);
-      return date ? esc(date.toLocaleDateString(this._hass.locale?.language || undefined, {
-        timeZone, day: "numeric", month: "short", year: "numeric",
-      })) : "Unknown";
+      return date ? esc(formatDate(date, this._hass)) : "Unknown";
     };
     const states = ["solar", "lunar"].map((type) =>
       getState(this._hass, `sensor.nasa_astronomy_ephemeris_eclipses_${type}`));
@@ -3866,7 +3916,7 @@ class NightSkyHighlightsCard extends HTMLElement {
                 <div class="nsh-planet-row" style="opacity:${p.aboveMin ? 1 : 0.5}">
                   <span class="nsh-planet-icon">${this._getBodyIcon(p.name)}</span>
                   <span class="nsh-planet-name">${p.name}</span>
-                  ${p.visStart && p.visEnd && p.visStart !== "unknown" && p.visEnd !== "unknown" ? `<span class="nsh-planet-vis">${p.visStart}–${p.visEnd}</span>` : ''}
+                  ${p.visStart && p.visEnd && p.visStart !== "unknown" && p.visEnd !== "unknown" ? `<span class="nsh-planet-vis">${esc(formatTime(p.visStart, this._hass))}–${esc(formatTime(p.visEnd, this._hass))}</span>` : ''}
                   <span class="nsh-planet-alt">${p.altitude.toFixed(1)}°</span>
                 </div>
               `).join('') : '<div style="padding:8px;color:' + ASTRO.text2 + '">No planet sensors available</div>'}

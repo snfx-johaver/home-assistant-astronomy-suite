@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.0.2 - 2026-12-05
+
+- Sky Map's east/west labels now match the plotted bearings and north-up
+  house map. No planets were moved in the making of this fix.
+- New Lunar cards use the suite's Moon data without requiring a separate
+  Moon integration. Existing phase-entity selections still work.
+- The Observation Planner fits the full forecast without sideways scrolling.
+  Text stays the same size when the card grows.
+
+- All card times follow Home Assistant's 12/24-hour clock preference, including
+  system and language defaults. Timestamp displays also respect the profile's
+  local or server time zone.
+- Horizon times sit below the sky graphic, keeping the Sun's arc and horizon
+  visible on narrow cards. The duplicate sunset chip is removed.
+
 ## 2.0.1 - 2026-11-28
 
 - Deep-sky cards now share the suite's compact titles and circular icons.

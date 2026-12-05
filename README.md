@@ -112,6 +112,16 @@ All cards are prefixed **"ASS"** in the card picker for easy discovery.
 - ✅ Cards JS auto-deployed and auto-registered on setup
 - ✅ Separate integration domain — no shared state
 
+### New in 2.0.2: bearings, clocks and a roomier forecast
+
+- Sky Map's east/west labels now match the plotted bearings. Jupiter stayed
+  put; the compass got its act together.
+- Lunar cards use the suite's Moon data by default. No extra Moon integration.
+- The Observation Planner fits the whole forecast without sideways scrolling
+  or inflatable fonts.
+- All card times follow Home Assistant's clock and time-zone preferences.
+- Sunrise, noon and sunset sit below the Horizon graphic, not on top of it.
+
 ### 🧩 New in 2.0.1: smaller cards, same sky
 
 Want just eclipses beside your weather card? Add **Night Sky Highlights**, open
@@ -216,8 +226,8 @@ The ribbon shows darkness, cloud layers, seeing/clarity estimates and
 moonlight. A clear window is highlighted; Best Tonight's existing target
 coordinates are evaluated inside that window (up to five targets). The plotted target
 peaks follow the general stargazing window, not a separately
-optimized imaging sequence. Narrow cards scroll the timeline rather than
-squeezing hour labels into unreadable text.
+optimized imaging sequence. The complete forecast fits the card width;
+hour labels thin out on narrow cards, while text stays the same size.
 
 ```yaml
 type: custom:night-sky-highlights-card
@@ -384,8 +394,9 @@ estimated seeing/clarity and Moon interference. A highlighted window shows
 when conditions look best, with up to five existing Best Tonight targets and
 their peak times. Seeing and quality are estimates, not measurements.
 
-Enable **Observing conditions** in integration options. A narrow card keeps
-the timeline scrollable instead of squeezing its labels.
+Enable **Observing conditions** in integration options. The whole forecast
+fits without sideways scrolling. Wider cards show more time labels, not
+bigger fonts. Hover over a coloured cell for its hourly value.
 
 Check the forecast before making coffee at 2 a.m.
 
@@ -420,6 +431,12 @@ Follow the Sun's daily arc, sunrise, solar noon and sunset in one horizon
 view. It uses Home Assistant's built-in Sun entity. Set a title in the editor
 and use the same optional glass appearance as the other suite cards.
 
+Sunrise, noon and sunset sit below the graphic, not over
+the horizon. Across the suite, times follow your Home Assistant profile's
+clock format: 12-hour, 24-hour, language or system default. Timestamp displays
+also follow your profile's local or server time zone. No separate card setting
+is needed.
+
 ```yaml
 type: custom:astro-horizon-card
 sun_entity: sun.sun
@@ -434,13 +451,15 @@ you plan around Moon rise, transit and set; the distance gauge marks the
 near/far ends of the displayed range.
 
 Use the suite's illumination sensor for the new calculations. The existing
-Home Assistant Moon integration remains optional. Dates and times follow
+Home Assistant Moon integration remains optional; no `sensor.moon_phase`
+is needed. New cards use the suite's illumination entity by default. An
+existing Moon phase entity can still be selected in the editor.
+Dates and times follow
 your Home Assistant time zone and 12/24-hour preference.
 
 ```yaml
 type: custom:astro-lunar-card
 intelligence_entity: sensor.nasa_astronomy_ephemeris_moon_illumination_pct
-moon_entity: sensor.moon_phase # optional
 ```
 
 ### ASS APOD Card
@@ -642,7 +661,8 @@ can customize the global glass treatment with `--astronomy-card-background`,
 
 ### ASS Sky Map (Polar Projection)
 
-See compass direction and altitude together on a north-up sky map. Object
+See compass direction and altitude together on a north-up sky map:
+east is right, west is left, matching the optional house map. Object
 labels stay readable when targets are close together. An optional dark or
 satellite basemap can give the horizon plot local context.
 

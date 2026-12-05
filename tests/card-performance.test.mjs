@@ -18,7 +18,7 @@ const cases = {
   "neo-threat-card": "sensor.astronomy_space_suite_neo_count_today",
   "solar-activity-card": "sensor.astronomy_space_suite_solar_flares",
   "astro-horizon-card": "sun.sun",
-  "astro-lunar-card": "sensor.moon_phase",
+  "astro-lunar-card": "sensor.nasa_astronomy_ephemeris_moon_illumination_pct",
   "solar-system-card": null,
   "rocket-launch-card": "sensor.astronomy_space_suite_rocket_launch_1",
   "iss-tracker-card": "sensor.astronomy_space_suite_iss_position",

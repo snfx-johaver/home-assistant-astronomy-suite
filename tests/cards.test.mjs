@@ -41,6 +41,26 @@ const astronomy = loadBundle(BUNDLES.astronomy, [
   "EarthObservationCardEditor",
 ]);
 
+test("Sky Map cardinal labels match north-up azimuth positions and the house map", () => {
+  const card = new deepsky.DsoYardMapCard();
+  card.setConfig({});
+  const states = {};
+  for (const [planet, az] of [["mars", 90], ["jupiter", 270], ["saturn", 0], ["venus", 180]]) {
+    states[`sensor.nasa_astronomy_ephemeris_${planet}_altitude`] = makeState("alt", "45");
+    states[`sensor.nasa_astronomy_ephemeris_${planet}_azimuth`] = makeState("az", String(az));
+  }
+  card.hass = makeHass(states);
+  const html = card.shadowRoot.innerHTML;
+  const objects = [...html.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="[45]"[^>]*><title>(\w+)/g)];
+  const positions = Object.fromEntries(objects.map(match => [match[3], [Number(match[1]), Number(match[2])]]));
+  assert.ok(positions.Mars[0] > 150, "east azimuth is right of north");
+  assert.ok(positions.Jupiter[0] < 150, "west azimuth is left of north");
+  assert.ok(positions.Saturn[1] < 150, "north is at the top");
+  assert.ok(positions.Venus[1] > 150, "south is at the bottom");
+  assert.match(html, /<text x="8"[^>]*>W<\/text>/);
+  assert.match(html, /<text x="292"[^>]*>E<\/text>/);
+});
+
 function withEscapingDocument(sandbox) {
   sandbox.document.createElement = () => {
     let innerHTML = "";

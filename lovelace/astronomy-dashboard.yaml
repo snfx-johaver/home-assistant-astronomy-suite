@@ -199,7 +199,6 @@ views:
             show_azimuth: true
             show_times: true
           - type: custom:astro-lunar-card
-            moon_entity: sensor.moon_phase
             intelligence_entity: sensor.nasa_astronomy_ephemeris_moon_illumination_pct
             title: Moon intelligence
             show_next_phases: true
