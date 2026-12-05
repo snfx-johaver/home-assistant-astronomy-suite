@@ -696,8 +696,8 @@ class DsoYardMapCard extends HTMLElement {
     const cardinals = `
       <text x="${cx}" y="14" text-anchor="middle" fill="#ffffff80" font-size="10">N</text>
       <text x="${cx}" y="${size - 6}" text-anchor="middle" fill="#ffffff80" font-size="10">S</text>
-      <text x="8" y="${cy + 4}" text-anchor="middle" fill="#ffffff80" font-size="10">E</text>
-      <text x="${size - 8}" y="${cy + 4}" text-anchor="middle" fill="#ffffff80" font-size="10">W</text>
+      <text x="8" y="${cy + 4}" text-anchor="middle" fill="#ffffff80" font-size="10">W</text>
+      <text x="${size - 8}" y="${cy + 4}" text-anchor="middle" fill="#ffffff80" font-size="10">E</text>
     `;
 
     // Altitude rings
