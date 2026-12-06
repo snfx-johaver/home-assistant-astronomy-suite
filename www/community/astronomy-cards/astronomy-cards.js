@@ -2206,7 +2206,7 @@ class RocketLaunchCardEditor extends AstroEditorBase {
 
   _editorTemplate() {
     return `
-      <div class="astro-input-wrap"><label for="entity_prefix">Entity prefix</label><input type="text" id="entity_prefix" /></div>
+      <ha-entity-picker id="launch_entity" label="Launch sensor" helper="Numbered launch sensors are shown together"></ha-entity-picker>
       <div class="astro-input-wrap"><label for="title">Card title</label><input type="text" id="title" placeholder="Leave empty for default" /></div>
       <div class="astro-input-wrap"><label for="max_launches">Max launches (1-5)</label><input type="number" id="max_launches" min="1" max="5" /></div>
       <label class="switch-row"><span>Show countdown</span><ha-switch id="show_countdown"></ha-switch></label>
@@ -2216,20 +2216,31 @@ class RocketLaunchCardEditor extends AstroEditorBase {
   }
 
   _setupListeners() {
-    this._bindText("entity_prefix", "entity_prefix", (value) => value.trim() || "sensor.astronomy_space_suite_rocket_launch");
+    this._bindPicker("launch_entity", "launch_entity");
     this._bindText("title", "title", (value) => value.trim());
     this._bindText("max_launches", "max_launches", (value) => clamp(parseInt(value, 10) || 5, 1, 5));
     ["show_countdown", "show_weather", "show_tags"].forEach((key) => this._bindSwitch(key, key));
   }
 
   _syncValues() {
-    setTextValue(this.shadowRoot, "entity_prefix", this._config.entity_prefix || "sensor.astronomy_space_suite_rocket_launch");
+    const picker = this.shadowRoot.getElementById("launch_entity");
+    if (picker) picker.includeDomains = ["sensor"];
+    setPickerValue(this.shadowRoot, "launch_entity", this._hass,
+      this._config.launch_entity || `${this._config.entity_prefix || "sensor.astronomy_space_suite_rocket_launch"}_1`);
     setTextValue(this.shadowRoot, "title", this._config.title || "");
     setTextValue(this.shadowRoot, "max_launches", this._config.max_launches || 5);
     setSwitchValue(this.shadowRoot, "show_countdown", this._config.show_countdown !== false);
     setSwitchValue(this.shadowRoot, "show_weather", this._config.show_weather !== false);
     setSwitchValue(this.shadowRoot, "show_tags", this._config.show_tags !== false);
   }
+}
+
+function launchEntityIds(config) {
+  const selected = typeof config.launch_entity === "string" ? config.launch_entity.trim() : "";
+  const match = selected.match(/^(sensor\.[a-z0-9_]+)_[1-5]$/);
+  if (selected && !match) return [selected];
+  const prefix = match?.[1] || config.entity_prefix || "sensor.astronomy_space_suite_rocket_launch";
+  return Array.from({ length: 5 }, (_, index) => `${prefix}_${index + 1}`);
 }
 
 class RocketLaunchCard extends HTMLElement {
@@ -2256,9 +2267,7 @@ class RocketLaunchCard extends HTMLElement {
   }
 
   set hass(hass) {
-    const prefix = this._config.entity_prefix || "sensor.astronomy_space_suite_rocket_launch";
-    const count = clamp(parseInt(this._config.max_launches, 10) || 5, 1, 5);
-    const entities = Array.from({ length: count }, (_, index) => `${prefix}_${index + 1}`);
+    const entities = launchEntityIds(this._config);
     if (updateCardHass(this, hass, entities, Math.floor(Date.now() / 60000))) this._render();
   }
 
@@ -2336,15 +2345,16 @@ class RocketLaunchCard extends HTMLElement {
 
   _render() {
     if (!this._hass) return;
-    const prefix = this._config.entity_prefix || "sensor.astronomy_space_suite_rocket_launch";
+    const ids = launchEntityIds(this._config);
     const maxLaunches = clamp(parseInt(this._config.max_launches, 10) || 5, 1, 5);
     const launches = [];
+    let foundSensors = false;
 
-    for (let index = 1; index <= 5; index += 1) {
-      const entityId = `${prefix}_${index}`;
+    for (const [index, entityId] of ids.entries()) {
       const stateObj = getState(this._hass, entityId);
+      if (stateObj) foundSensors = true;
       if (!stateObj || ["unknown", "unavailable"].includes(String(stateObj.state).toLowerCase())) continue;
-      launches.push(this._parseLaunch(stateObj, `Launch ${index}`));
+      launches.push(this._parseLaunch(stateObj, `Launch ${index + 1}`));
     }
 
     launches.sort((a, b) => {
@@ -2356,7 +2366,10 @@ class RocketLaunchCard extends HTMLElement {
 
     const visible = launches.slice(0, maxLaunches);
     if (!visible.length) {
-      this.shadowRoot.innerHTML = renderErrorCard(`No launch sensors found for prefix ${prefix}.`, "mdi:rocket-launch-outline");
+      const message = foundSensors
+        ? "Launch data is unavailable right now. Check the integration logs and try again later."
+        : "Launch sensor not found. Choose an available sensor in the card editor.";
+      this.shadowRoot.innerHTML = renderErrorCard(message, "mdi:rocket-launch-outline");
       return;
     }
 

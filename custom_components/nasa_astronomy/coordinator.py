@@ -276,11 +276,55 @@ class NasaDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             async with self._session.get(
                 ROCKET_LAUNCH_URL, params=params, timeout=DEFAULT_TIMEOUT
             ) as resp:
-                if resp.status == 200:
-                    data = await resp.json()
-                    return data.get("result", [])
-                return None
-        except Exception:
+                if resp.status != 200:
+                    _LOGGER.warning("RocketLaunch.Live request failed (HTTP %s)", resp.status)
+                    return None
+                data = await resp.json()
+                if (
+                    isinstance(data, dict)
+                    and "result" not in data
+                    and isinstance(data.get("response"), dict)
+                ):
+                    data = data["response"]
+                if not isinstance(data, dict) or not isinstance(data.get("result"), list):
+                    result = data.get("result") if isinstance(data, dict) else None
+                    auth = data.get("valid_auth") if isinstance(data, dict) else None
+                    fields = (
+                        [key for key in (
+                            "result", "valid_auth", "error", "errors", "message",
+                            "detail", "status", "code", "data", "results",
+                        ) if key in data]
+                        if isinstance(data, dict) else []
+                    )
+                    messages = " ".join(
+                        value.lower() for key in ("message", "detail", "error")
+                        if isinstance(data, dict)
+                        and isinstance(value := data.get(key), str)
+                    )
+                    reasons = [
+                        label for label, markers in (
+                            ("rate_limit", ("rate limit", "too many requests", "quota")),
+                            ("access_denied", ("forbidden", "access denied", "unauthorized")),
+                            ("challenge", ("captcha", "cloudflare", "challenge")),
+                            ("maintenance", ("maintenance", "temporarily unavailable")),
+                        ) if any(marker in messages for marker in markers)
+                    ]
+                    _LOGGER.warning(
+                        "RocketLaunch.Live returned an invalid response "
+                        "(payload=%s, result=%s, valid_auth=%s, errors_present=%s, "
+                        "known_fields=%s, reason_categories=%s)",
+                        type(data).__name__, type(result).__name__,
+                        auth if isinstance(auth, bool) else "unknown",
+                        isinstance(data, dict) and ("error" in data or "errors" in data),
+                        ",".join(fields) or "none", ",".join(reasons) or "unknown",
+                    )
+                    return None
+                if not all(isinstance(launch, dict) for launch in data["result"]):
+                    _LOGGER.warning("RocketLaunch.Live returned invalid launch entries")
+                    return None
+                return data["result"]
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
+            _LOGGER.warning("RocketLaunch.Live request failed (%s)", type(err).__name__)
             return None
 
     async def _fetch_iss_position(self) -> dict[str, Any] | None:

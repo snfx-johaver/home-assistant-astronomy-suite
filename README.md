@@ -557,11 +557,18 @@ this **not to scale**; AU values remain actual calculated heliocentric distances
 
 Follow the next five launch missions with countdowns, providers, pads and
 available weather/media links. Choose how many missions to show and whether
-to include countdowns, weather and tags. Unannounced times stay TBD.
+to include countdowns, weather and tags. Pick a launch sensor in the editor;
+numbered sensors in the same series are shown together. Unannounced times stay TBD.
+
+If launch data is unavailable, check the Home Assistant logs for
+`RocketLaunch.Live`. If sensors are missing, choose a launch sensor in the
+editor or check the legacy `entity_prefix` in YAML.
+Both the standard launch payload and the observed `response`-wrapped payload
+are supported; malformed launch data is reported in the logs.
 
 ```yaml
 type: custom:rocket-launch-card
-entity_prefix: sensor.astronomy_space_suite_rocket_launch
+launch_entity: sensor.astronomy_space_suite_rocket_launch_1
 max_launches: 5
 show_countdown: true
 ```

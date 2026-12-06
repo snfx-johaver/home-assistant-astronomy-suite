@@ -248,6 +248,19 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("dso-yard-map-card", configured)
         self.assertIn("dso-dome-card", configured)
 
+    def test_launch_and_lunar_cards_use_selectable_suite_entities(self):
+        launch_cards = re.findall(
+            r"(?m)^\s+- type: custom:rocket-launch-card\n"
+            r"\s+launch_entity: ([a-z0-9._]+)$",
+            self.dashboard,
+        )
+        self.assertEqual(launch_cards, ["sensor.astronomy_space_suite_rocket_launch_1"] * 2)
+        self.assertRegex(
+            self.dashboard,
+            r"(?m)^\s+- type: custom:astro-lunar-card\n"
+            r"\s+intelligence_entity: sensor\.nasa_astronomy_ephemeris_moon_illumination_pct$",
+        )
+
     def test_readme_documents_every_card_and_its_images_exist(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertEqual(_configured_custom_cards(readme), _custom_card_types())
