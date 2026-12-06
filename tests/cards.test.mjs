@@ -76,6 +76,54 @@ function withEscapingDocument(sandbox) {
   };
 }
 
+test("launch card distinguishes missing sensors from unavailable launch data", () => {
+  const { bindings } = loadBundleWithSandbox(BUNDLES.astronomy, ["RocketLaunchCard"], withEscapingDocument);
+  const card = new bindings.RocketLaunchCard();
+  card.setConfig({ max_launches: 1 });
+  card.hass = makeHass({});
+  assert.match(card.shadowRoot.innerHTML, /Launch sensor not found.*card editor/);
+  const id = "sensor.astronomy_space_suite_rocket_launch_5";
+  card.hass = makeHass({ [id]: makeState(id, "unknown") });
+  assert.match(card.shadowRoot.innerHTML, /Launch data is unavailable right now/);
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /Launch sensor not found/);
+  card.hass = makeHass({ [id]: makeState(id, "Falcon", { name: "Falcon" }) });
+  assert.match(card.shadowRoot.innerHTML, /Falcon/);
+});
+
+test("launch editor selects sensors while preserving existing prefixes", () => {
+  const { bindings } = loadBundleWithSandbox(BUNDLES.astronomy, ["RocketLaunchCard", "RocketLaunchCardEditor"], withEscapingDocument);
+  const editor = new bindings.RocketLaunchCardEditor();
+  const listeners = {};
+  const picker = { addEventListener: (name, fn) => { listeners[name] = fn; } };
+  editor.shadowRoot.getElementById = id => id === "launch_entity" ? picker : null;
+  const events = [];
+  editor.dispatchEvent = event => events.push(event);
+  editor.setConfig({ entity_prefix: "sensor.custom_launch" });
+  assert.match(editor._editorTemplate(), /<ha-entity-picker id="launch_entity"/);
+  assert.equal(picker.value, "sensor.custom_launch_1");
+  listeners["value-changed"]({ detail: { value: "sensor.other_launch_3" } });
+  assert.equal(events.at(-1).detail.config.launch_entity, "sensor.other_launch_3");
+  assert.equal(events.at(-1).detail.config.entity_prefix, "sensor.custom_launch");
+  editor.setConfig({ ...events.at(-1).detail.config });
+  assert.equal(picker.value, "sensor.other_launch_3");
+
+  const card = new bindings.RocketLaunchCard();
+  card.setConfig(editor._config);
+  const id = "sensor.other_launch_5";
+  card.hass = makeHass({ [id]: makeState(id, "Mission", { name: "Mission" }) });
+  assert.match(card.shadowRoot.innerHTML, /Mission/);
+  card.hass = makeHass({ [id]: makeState(id, "unknown") });
+  assert.match(card.shadowRoot.innerHTML, /Launch data is unavailable/);
+
+  card.setConfig({ launch_entity: "sensor.single_launch" });
+  card.hass = makeHass({ "sensor.single_launch": makeState("sensor.single_launch", "Solo", { name: "Solo" }) });
+  assert.match(card.shadowRoot.innerHTML, /Solo/);
+
+  card.setConfig({ entity_prefix: "sensor.custom_launch" });
+  card.hass = makeHass({ "sensor.custom_launch_2": makeState("sensor.custom_launch_2", "Legacy", { name: "Legacy" }) });
+  assert.match(card.shadowRoot.innerHTML, /Legacy/);
+});
+
 const neoBindings = loadBundleWithSandbox(
   BUNDLES.astronomy, ["NeoThreatCard", "NeoThreatCardEditor"], withEscapingDocument,
 ).bindings;

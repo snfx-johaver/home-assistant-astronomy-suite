@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Rocket launches accept both direct and `response`-wrapped provider JSON.
+  Invalid responses are logged without exposing credentials.
+- The Rocket Launch editor uses an entity picker while preserving legacy
+  prefix configurations. Missing sensors and unavailable data have distinct
+  messages, and all five sensors trigger updates.
+- Example dashboards use selectable launch entities and explicitly configure
+  the solar forecast inputs.
+
 ## 2.0.2 - 2026-12-05
 
 - Sky Map's east/west labels now match the plotted bearings and north-up

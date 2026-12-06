@@ -3,9 +3,8 @@
 # Import this file as a separate YAML dashboard. The integration deploys and
 # registers astronomy-cards.js and deepsky-cards.js automatically.
 #
-# Optional integrations:
-#   - Home Assistant Sun (`sun.sun`) for the Horizon card
-#   - Home Assistant Moon (`sensor.moon_phase`) for the Lunar card
+# The Horizon card uses Home Assistant Sun (`sun.sun`). The Lunar card uses
+# the suite's ephemeris; Home Assistant Moon (`sensor.moon_phase`) is optional.
 #
 # Ephemeris bodies and deep-sky objects can be disabled in integration options.
 # Their standard entity rows will then show unavailable without invalidating the
@@ -105,6 +104,8 @@ views:
             flare_entity: sensor.astronomy_space_suite_solar_flares
             storm_entity: sensor.astronomy_space_suite_geomagnetic_storms
             kp_entity: sensor.astronomy_space_suite_planetary_kp_index
+            forecast_entity: sensor.astronomy_space_suite_space_weather_forecast
+            observing_entity: sensor.astronomy_space_suite_observing_score
             sdo_entity: camera.astronomy_space_suite_sdo_sun
             soho_entity: camera.astronomy_space_suite_soho_sun
             show_cme: true
@@ -131,7 +132,7 @@ views:
             trail_hours: 6
             glass_mode: false
           - type: custom:rocket-launch-card
-            entity_prefix: sensor.astronomy_space_suite_rocket_launch
+            launch_entity: sensor.astronomy_space_suite_rocket_launch_1
             max_launches: 5
             title: Upcoming launches
             show_countdown: true
@@ -606,7 +607,7 @@ views:
             heading: Launch schedule
             icon: mdi:rocket-launch
           - type: custom:rocket-launch-card
-            entity_prefix: sensor.astronomy_space_suite_rocket_launch
+            launch_entity: sensor.astronomy_space_suite_rocket_launch_1
             max_launches: 5
             title: Upcoming rocket launches
             show_countdown: true
