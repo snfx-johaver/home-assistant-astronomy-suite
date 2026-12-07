@@ -1,5 +1,12 @@
 # Contributing
 
+## Validation
+
+Pushes to `main` and ready pull requests run the card build and compile the
+Python integration. Markdown-only and `docs/`-only changes are ignored. Run
+the **Validate** workflow manually to also run the card and sensor regression
+tests, Hassfest, and HACS validation.
+
 ## Commit Convention
 
 This project uses [Conventional Commits](https://www.conventionalcommits.org/) for **automated semantic versioning**.
