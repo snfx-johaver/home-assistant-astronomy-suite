@@ -1,5 +1,5 @@
 /**
- * Astronomy Space Suite Cards v2.0.2
+ * Astronomy Space Suite Cards v2.0.3
  * Pre-built Astronomy Space Suite bundle for Home Assistant Lovelace.
  *
  * Cards:
@@ -211,7 +211,7 @@ const EDITOR_STYLES = `
 `;
 
 const DOCS_URL = "https://github.com/snfx-johaver/home-assistant-astronomy-suite";
-const VERSION = "2.0.2";
+const VERSION = "2.0.3";
 const DAY_MS = 86400000;
 const J2000 = 2451545.0;
 
@@ -3981,7 +3981,7 @@ registerCustomCard("earth-observation-card", "ASS Earth Observation Card", "EPIC
 registerCustomCard("night-sky-highlights-card", "ASS Night Sky Highlights Card", "Best visible objects tonight based on ephemeris with editor");
 
 console.info(
-  "%c Astronomy Space Suite Cards v2.0.2 %c",
+  "%c Astronomy Space Suite Cards v2.0.3 %c",
   "color:white;background:#1a237e;font-weight:bold;padding:2px 8px;border-radius:4px 0 0 4px;",
   "color:#1a237e;background:#e8eaf6;font-weight:bold;padding:2px 8px;border-radius:0 4px 4px 0;",
 );
