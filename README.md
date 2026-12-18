@@ -926,6 +926,14 @@ are unavailable.
 If a source is temporarily offline, the integration retries at that feature's
 normal interval and uses a valid cached result where available.
 
+**Ephemeris sensors disappeared with an `import astronomy` error?** If the
+traceback points into another custom integration (for example,
+`solar_forecast_ml/astronomy`), Python has resolved the shared package name to
+that integration instead of Astronomy Engine. Update Astronomy Space Suite to
+the latest version containing the isolated Astronomy Engine loader and restart
+Home Assistant. This loader uses the declared `astronomy-engine` dependency
+without changing the other integration's imports.
+
 **Deep-sky sensors unavailable?** → Reconfigure the integration (Settings → Devices & Services → Astronomy Space Suite → Configure) and ensure "Deep-Sky Objects" is enabled.
 
 ---

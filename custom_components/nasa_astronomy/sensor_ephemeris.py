@@ -10,7 +10,6 @@ import logging
 from datetime import timedelta
 from typing import Any
 
-from astronomy import Error as AstronomyError
 from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
@@ -25,9 +24,12 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailed,
 )
 
+from .astronomy_engine import astronomy
 from .const import DOMAIN, INTEGRATION_VERSION
 from .providers.eclipses import EclipseProvider
 from .providers.sky_intelligence import CelestialEventsProvider
+
+AstronomyError = astronomy.Error
 
 _LOGGER = logging.getLogger(__name__)
 

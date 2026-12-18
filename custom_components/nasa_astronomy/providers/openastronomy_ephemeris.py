@@ -547,7 +547,7 @@ class OpenAstronomyEphemerisProvider:
         }
 
     def _calc_moon(self, jd: float, obliq: float) -> dict[str, Any]:
-        import astronomy
+        from ..astronomy_engine import astronomy
         from .sky_intelligence import lunar_details
 
         moon = _moon_position(jd)

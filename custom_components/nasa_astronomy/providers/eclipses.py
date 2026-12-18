@@ -5,7 +5,7 @@ from calendar import monthrange
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-import astronomy
+from ..astronomy_engine import astronomy
 
 HORIZON_MONTHS = 18
 MAX_PER_TYPE = 3

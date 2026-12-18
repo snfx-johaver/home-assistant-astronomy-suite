@@ -6,7 +6,7 @@ from calendar import monthrange
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-import astronomy
+from ..astronomy_engine import astronomy
 
 from .eclipses import HORIZON_MONTHS, _time, _utc
 

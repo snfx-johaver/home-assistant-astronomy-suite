@@ -5,10 +5,10 @@ import logging
 import math
 from datetime import datetime, timedelta, timezone
 
-import astronomy
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
+from .astronomy_engine import astronomy
 from .providers.forecast import ForecastRequest, WEATHER_FIELDS, parse_weather, stamp
 from .providers.sky_intelligence import horizon_at
 from .providers.eclipses import _time

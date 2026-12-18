@@ -4,10 +4,9 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-import astronomy
-
 from harness import load_component_module
 
+astronomy = load_component_module("astronomy_engine").astronomy
 p = load_component_module("eclipses", subpackage="providers")
 s = load_component_module("sensor_ephemeris")
 UTC = timezone.utc

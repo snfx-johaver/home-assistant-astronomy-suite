@@ -6,12 +6,12 @@ import logging
 import math
 from datetime import datetime, timedelta, timezone
 
-import astronomy
 from sgp4 import omm
 from sgp4.api import Satrec, jday
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
+from .astronomy_engine import astronomy
 from .coordinator import NasaDataCoordinator
 from .providers.eclipses import _time
 from .providers.forecast import ForecastRequest, number, stamp

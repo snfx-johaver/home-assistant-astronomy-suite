@@ -9,11 +9,10 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 from zoneinfo import ZoneInfo
 
-import astronomy
-
 from harness import load_component_module
 from test_iss_provider import sample_omm
 
+astronomy = load_component_module("astronomy_engine").astronomy
 sky = load_component_module("sky_intelligence", subpackage="providers")
 forecast = load_component_module("forecast", subpackage="providers")
 observing = load_component_module("observing")
