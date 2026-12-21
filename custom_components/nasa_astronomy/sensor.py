@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from importlib import import_module
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -118,6 +119,7 @@ async def async_setup_entry(
     entities.append(KPIndexSensor(coordinator, entry))
 
     async_add_entities(entities, True)
+    await hass.async_add_executor_job(import_module, ".astronomy_engine", __package__)
     from .sensor_intelligence import async_setup_intelligence
     await async_setup_intelligence(hass, entry, async_add_entities)
 

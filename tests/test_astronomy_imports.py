@@ -8,6 +8,108 @@ from pathlib import Path
 
 
 class AstronomyImportTests(unittest.TestCase):
+    def test_satellite_options_load_engine_off_event_loop(self):
+        result = subprocess.run(
+            [sys.executable, "-c", textwrap.dedent("""
+                import asyncio
+                import importlib.metadata
+                import sys
+                import threading
+                from types import ModuleType, SimpleNamespace
+                from unittest.mock import patch
+                from harness import install_homeassistant_stubs, load_component_module
+
+                install_homeassistant_stubs()
+                config_entries = sys.modules["homeassistant.config_entries"]
+                class ConfigFlow:
+                    def __init_subclass__(cls, **kwargs):
+                        super().__init_subclass__()
+                config_entries.ConfigFlow = ConfigFlow
+                config_entries.OptionsFlow = type("OptionsFlow", (), {})
+                voluptuous = ModuleType("voluptuous")
+                voluptuous.Schema = object
+                sys.modules["voluptuous"] = voluptuous
+                flow_module = load_component_module("config_flow")
+                flow = flow_module.AstronomyOptionsFlow(SimpleNamespace(options={}))
+                flow.async_create_entry = lambda **kwargs: kwargs
+                async def run():
+                    main_thread = threading.get_ident()
+                    lookup_threads = []
+                    original = importlib.metadata.distribution
+                    def distribution(name):
+                        lookup_threads.append(threading.get_ident())
+                        return original(name)
+                    async def executor(func, *args):
+                        return await asyncio.to_thread(func, *args)
+                    flow.hass = SimpleNamespace(async_add_executor_job=executor)
+                    with patch.object(importlib.metadata, "distribution", side_effect=distribution):
+                        result = await flow.async_step_satellites({"enabled": True, "norad_ids": "25544"})
+                    assert result["data"]["satellites"]["norad_ids"] == [25544]
+                    assert lookup_threads, "No distribution lookup was observed"
+                    assert all(thread != main_thread for thread in lookup_threads), lookup_threads
+                asyncio.run(run())
+            """)],
+            cwd=Path(__file__).resolve().parent,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_sensor_setup_loads_engine_off_event_loop(self):
+        result = subprocess.run(
+            [sys.executable, "-c", textwrap.dedent("""
+                import asyncio
+                import importlib.metadata
+                import sys
+                import threading
+                from types import ModuleType, SimpleNamespace
+                from unittest.mock import AsyncMock, Mock, patch
+                from harness import load_component_module
+
+                platform = load_component_module("sensor")
+                entry = SimpleNamespace(entry_id="entry", data={}, options={
+                    "ephemeris": {"enabled": True, "bodies": {"moon": True}},
+                    "celestial_events": {"enabled": False},
+                    "deepsky": {"enabled": False},
+                })
+                async def run():
+                    main_thread = threading.get_ident()
+                    lookup_threads = []
+                    original = importlib.metadata.distribution
+                    def distribution(name):
+                        lookup_threads.append(threading.get_ident())
+                        return original(name)
+                    async def executor(func, *args):
+                        return await asyncio.to_thread(func, *args)
+                    hass = SimpleNamespace(
+                        async_add_executor_job=executor,
+                        data={"nasa_astronomy": {"entry": {"coordinator": SimpleNamespace(data={})}}},
+                        config=SimpleNamespace(latitude=52.3, longitude=4.9, elevation=0),
+                    )
+                    foreign = ModuleType("astronomy")
+                    sys.modules["astronomy"] = foreign
+                    add_entities = Mock()
+                    coordinator = sys.modules["homeassistant.helpers.update_coordinator"].DataUpdateCoordinator
+                    with patch.object(importlib.metadata, "distribution", side_effect=distribution), \\
+                         patch.object(coordinator, "async_refresh", new=AsyncMock(), create=True):
+                        await platform.async_setup_entry(hass, entry, add_entities)
+                    assert lookup_threads, "No distribution lookup was observed"
+                    assert all(thread != main_thread for thread in lookup_threads), lookup_threads
+                    assert sys.modules["astronomy"] is foreign
+                    assert any(
+                        getattr(entity, "_body", None) == "moon"
+                        for call in add_entities.call_args_list for entity in call.args[0]
+                    ), "Moon ephemeris sensors were not registered"
+                asyncio.run(run())
+            """)],
+            cwd=Path(__file__).resolve().parent,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_conflicting_package_on_path_or_already_imported(self):
         for cached in (False, True):
             with self.subTest(cached=cached), tempfile.TemporaryDirectory() as tmp:
@@ -61,6 +163,7 @@ class AstronomyImportTests(unittest.TestCase):
                             "deepsky": {"enabled": False},
                         })
                         hass = SimpleNamespace(
+                            async_add_executor_job=lambda func, *args: asyncio.to_thread(func, *args),
                             data={"nasa_astronomy": {"entry": {"coordinator": SimpleNamespace(data={})}}},
                             config=SimpleNamespace(latitude=52.3, longitude=4.9, elevation=0),
                         )

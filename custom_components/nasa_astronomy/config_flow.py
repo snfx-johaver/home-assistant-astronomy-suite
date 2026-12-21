@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from importlib import import_module
 from typing import Any
 
 import aiohttp
@@ -251,11 +252,12 @@ class AstronomyOptionsFlow(OptionsFlow):
         return await self._feature("space_weather_forecast", user_input)
 
     async def async_step_satellites(self, user_input=None):
-        from .satellites import selected_ids
-
         current = self._config_entry.options.get("satellites", {})
         errors = {}
         if user_input is not None:
+            await self.hass.async_add_executor_job(import_module, ".astronomy_engine", __package__)
+            from .satellites import selected_ids
+
             try:
                 ids = selected_ids([value.strip() for value in user_input["norad_ids"].split(",") if value.strip()])
                 return self.async_create_entry(title="", data={
