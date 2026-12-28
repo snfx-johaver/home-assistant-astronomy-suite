@@ -569,7 +569,7 @@ views:
             camera_view: auto
           - type: picture-entity
             entity: camera.astronomy_space_suite_goes_16_earth
-            name: GOES-16 Americas
+            name: GOES-19 Americas
             show_state: false
             camera_view: auto
           - type: picture-entity

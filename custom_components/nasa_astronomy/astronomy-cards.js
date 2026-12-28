@@ -574,7 +574,7 @@ function buildOrbitPath(name, scale, center, samples = 180, compressed = false) 
     const angle = trueAnomaly + wBar;
     const displayRadius = compressed ? Math.sqrt(radius) : radius;
     const x = center + displayRadius * Math.cos(angle) * scale;
-    const y = center + displayRadius * Math.sin(angle) * scale;
+    const y = center - displayRadius * Math.sin(angle) * scale;
     points.push(`${i === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`);
   }
   return `${points.join(" ")} Z`;
@@ -2157,7 +2157,7 @@ class SolarSystemCard extends HTMLElement {
               ${positions.map((planet) => {
                 const radialScale = compressed ? scale / Math.sqrt(planet.r) : scale;
                 const px = center + planet.x * radialScale;
-                const py = center + planet.y * radialScale;
+                const py = center - planet.y * radialScale;
                 const pr = planet.name === "Mercury" ? 3.2 : planet.name === "Earth" ? 4.3 : planet.name === "Saturn" ? 5.2 : 4;
                 const labelLeft = compressed && px > center + 100;
                 const label = this._config.show_labels !== false
@@ -3040,7 +3040,7 @@ class EarthObservationCardEditor extends AstroEditorBase {
   _editorTemplate() {
     return `
       <ha-entity-picker id="epic_entity" label="EPIC camera entity"></ha-entity-picker>
-      <ha-entity-picker id="goes_entity" label="GOES-16 camera entity"></ha-entity-picker>
+      <ha-entity-picker id="goes_entity" label="GOES-19 camera entity"></ha-entity-picker>
       <ha-entity-picker id="goes18_entity" label="GOES-18 camera entity"></ha-entity-picker>
       <ha-entity-picker id="himawari_entity" label="Himawari-8 camera entity"></ha-entity-picker>
       <ha-entity-picker id="meteosat_entity" label="Meteosat-12 camera entity"></ha-entity-picker>
@@ -3050,7 +3050,7 @@ class EarthObservationCardEditor extends AstroEditorBase {
       <div class="astro-input-wrap"><label for="refresh_interval">Refresh interval (minutes)</label><input type="number" id="refresh_interval" min="1" max="60" /></div>
       <div class="astro-input-wrap"><label for="default_view">Default view</label><select id="default_view">
         <option value="epic">EPIC</option>
-        <option value="goes">GOES-16</option>
+        <option value="goes">GOES-19</option>
         <option value="goes18">GOES-18</option>
         <option value="himawari">Himawari</option>
         <option value="meteosat">Meteosat-12</option>
@@ -3058,7 +3058,7 @@ class EarthObservationCardEditor extends AstroEditorBase {
         <option value="soho">SOHO</option>
       </select></div>
       <label class="switch-row"><span>Show EPIC</span><ha-switch id="show_epic"></ha-switch></label>
-      <label class="switch-row"><span>Show GOES-16</span><ha-switch id="show_goes"></ha-switch></label>
+      <label class="switch-row"><span>Show GOES-19</span><ha-switch id="show_goes"></ha-switch></label>
     `;
   }
 
@@ -3145,7 +3145,7 @@ class EarthObservationCard extends HTMLElement {
   _getViews() {
     return [
       { key: "epic", title: "EPIC", group: "earth", entityId: this._config.epic_entity, enabled: this._config.show_epic !== false, fallbackSource: "NASA EPIC", fallbackDetail: "Daily Earth imagery from NASA EPIC." },
-      { key: "goes", title: "GOES-16", group: "earth", entityId: this._config.goes_entity, enabled: this._config.show_goes !== false, fallbackSource: "NOAA GOES-16", fallbackDetail: "Geostationary Earth observation imagery." },
+      { key: "goes", title: "GOES-19", group: "earth", entityId: this._config.goes_entity, enabled: this._config.show_goes !== false, fallbackSource: "NOAA GOES-19", fallbackDetail: "Geostationary Earth observation imagery." },
       { key: "goes18", title: "GOES-18", group: "earth", entityId: this._config.goes18_entity, enabled: true, fallbackSource: "NOAA GOES-18", fallbackDetail: "Pacific geostationary Earth observation imagery." },
       { key: "himawari", title: "Himawari", group: "earth", entityId: this._config.himawari_entity, enabled: true, fallbackSource: "Himawari-8", fallbackDetail: "Asia-Pacific Earth observation imagery." },
       { key: "meteosat", title: "Meteosat-12", group: "earth", entityId: this._config.meteosat_entity, enabled: true, fallbackSource: "EUMETSAT / NASA", fallbackDetail: "GeoColour RGB full-disc imagery of Europe and Africa." },

@@ -185,6 +185,50 @@ test("full orrery keeps inner planets outside the Sun and outer orbits in the vi
   assert.match(html, /<strong>Neptune<\/strong>[\d.]+ AU/);
 });
 
+test("orrery displays counterclockwise north-view motion with planets on their orbits", () => {
+  let time = Date.parse("2026-12-27T00:00:00Z");
+  class FixedDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [time])); }
+    static now() { return time; }
+  }
+  const { bindings } = loadBundleWithSandbox(
+    BUNDLES.astronomy, ["SolarSystemCard", "calculatePlanetPosition", "PLANET_ELEMENTS"],
+    sandbox => { sandbox.Date = FixedDate; },
+  );
+  for (const compressed of [false, true]) {
+    const card = new bindings.SolarSystemCard();
+    card.setConfig({ show_neptune: compressed });
+    const names = ["Mercury", "Venus", "Earth", "Mars", ...(compressed ? ["Neptune"] : [])];
+    const maxOrbit = Math.max(...names.map(name => {
+      const planet = bindings.PLANET_ELEMENTS[name];
+      return planet.a * (compressed ? 1 + planet.e : 1);
+    })) * 1.06;
+    const scale = 165 / (compressed ? Math.sqrt(maxOrbit) : maxOrbit);
+    time = Date.parse("2026-12-27T00:00:00Z");
+    card._render();
+    const html = card.shadowRoot.innerHTML;
+    const groups = [...html.matchAll(/<g data-planet="([^"]+)">\s*<circle cx="([^"]+)" cy="([^"]+)"/g)];
+    const paths = [...html.matchAll(/<path d="([^"]+)"/g)];
+    assert.equal(groups.length, names.length);
+    assert.equal(paths.length, names.length);
+    for (const [index, [, name, x, y]] of groups.entries()) {
+      const position = bindings.calculatePlanetPosition(name, new Date(time));
+      const radialScale = compressed ? scale / Math.sqrt(position.r) : scale;
+      assert.ok(Math.abs(Number(x) - (200 + position.x * radialScale)) < 0.02);
+      assert.ok(Math.abs(Number(y) - (200 - position.y * radialScale)) < 0.02);
+      const distances = [...paths[index][1].matchAll(/[ML] ([\d.-]+) ([\d.-]+)/g)]
+        .map(point => Math.hypot(Number(point[1]) - Number(x), Number(point[2]) - Number(y)));
+      assert.ok(Math.min(...distances) < 3, `${name} is off its orbit`);
+    }
+    const before = groups[0].slice(2).map(Number);
+    time += 86400000;
+    card._render();
+    const after = card.shadowRoot.innerHTML.match(/<g data-planet="Mercury">\s*<circle cx="([^"]+)" cy="([^"]+)"/).slice(1).map(Number);
+    const cross = (before[0] - 200) * (after[1] - 200) - (before[1] - 200) * (after[0] - 200);
+    assert.ok(cross < 0, "Mercury should move counterclockwise on screen");
+  }
+});
+
 test("orrery editor binds and restores both outer-planet toggles", () => {
   const editor = new orreryBindings.SolarSystemCardEditor();
   editor.setConfig({ show_uranus: true, show_neptune: false });
@@ -929,6 +973,23 @@ test("Earth observation editor exposes and syncs the default view", () => {
   assert.equal(editor._config.default_view, "himawari");
   assert.match(editor._editorTemplate(), /<select id="default_view">/);
   assert.match(editor._editorTemplate(), /<option value="goes18">GOES-18<\/option>/);
+});
+
+test("Earth observation labels GOES-19 while retaining the legacy entity", () => {
+  const { bindings } = loadBundleWithSandbox(
+    BUNDLES.astronomy, ["EarthObservationCard", "EarthObservationCardEditor"], withEscapingDocument,
+  );
+  const editor = new bindings.EarthObservationCardEditor();
+  editor.setConfig({});
+  assert.match(editor._editorTemplate(), /<option value="goes">GOES-19<\/option>/);
+  assert.match(editor._editorTemplate(), /label="GOES-19 camera entity"/);
+  const card = new bindings.EarthObservationCard();
+  card.setConfig({ default_view: "goes" });
+  const id = "camera.astronomy_space_suite_goes_16_earth";
+  card.hass = makeHass({ [id]: makeState(id, "idle") });
+  assert.equal(card._config.goes_entity, id);
+  assert.match(card.shadowRoot.innerHTML, /GOES-19/);
+  assert.doesNotMatch(card.shadowRoot.innerHTML, />GOES-16</);
 });
 
 test("APOD videos use native playback instead of framing NASA's video URL", () => {

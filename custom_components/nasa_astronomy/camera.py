@@ -19,7 +19,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import (
     DOMAIN,
     EPIC_IMAGE_BASE_URL,
-    GOES16_EARTH_URL,
+    GOES19_EARTH_URL,
     GOES18_EARTH_URL,
     HIMAWARI8_IMAGE_BASE_URL,
     HIMAWARI8_LATEST_URL,
@@ -43,7 +43,7 @@ async def async_setup_entry(
     async_add_entities([
         NasaApodCamera(coordinator, entry),
         NasaEpicEarthCamera(coordinator, entry),
-        StaticImageCamera(coordinator, entry, "GOES-16 Earth", "mdi:satellite-variant", GOES16_EARTH_URL, "goes_16_earth", {"source": "NOAA GOES-16", "band": "GeoColor Full Disk", "region": "Americas", "update_frequency": "Every 10 minutes"}),
+        StaticImageCamera(coordinator, entry, "GOES-19 Earth", "mdi:satellite-variant", GOES19_EARTH_URL, "goes_16_earth", {"source": "NOAA GOES-19", "band": "GeoColor Full Disk", "region": "Americas", "update_frequency": "Every 10 minutes"}, suggested_entity_id="camera.astronomy_space_suite_goes_16_earth"),
         StaticImageCamera(coordinator, entry, "GOES-18 Earth", "mdi:satellite-variant", GOES18_EARTH_URL, "goes_18_earth", {"source": "NOAA GOES-18", "band": "GeoColor Full Disk", "region": "Pacific", "update_frequency": "Every 10 minutes"}),
         Himawari8EarthCamera(coordinator, entry),
         Meteosat12EarthCamera(coordinator, entry),
@@ -500,6 +500,7 @@ class StaticImageCamera(CoordinatorEntity[NasaDataCoordinator], Camera):
         image_url: str,
         uid_suffix: str,
         metadata: dict[str, str],
+        suggested_entity_id: str | None = None,
     ) -> None:
         """Initialize the static image camera."""
         CoordinatorEntity.__init__(self, coordinator)
@@ -509,6 +510,8 @@ class StaticImageCamera(CoordinatorEntity[NasaDataCoordinator], Camera):
         self._image_url = image_url
         self._metadata = metadata
         self._attr_unique_id = f"{entry.entry_id}_{uid_suffix}_camera"
+        if suggested_entity_id:
+            self.entity_id = suggested_entity_id
         self._attr_device_info = {
             "identifiers": {(DOMAIN, entry.entry_id)},
             "name": "Astronomy Space Suite",

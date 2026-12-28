@@ -101,6 +101,19 @@ class MeteosatCameraTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(meteosat), 1)
         self.assertEqual(len(registered), 8)
 
+    async def test_goes_east_uses_goes19_with_legacy_entity_id(self):
+        hass = SimpleNamespace(data={const.DOMAIN: {"entry": {"coordinator": SimpleNamespace(data={})}}})
+        registered = []
+        await camera.async_setup_entry(
+            hass, SimpleNamespace(entry_id="entry"),
+            lambda entities, update_before_add: registered.extend(entities),
+        )
+        entity = next(entity for entity in registered if getattr(entity, "_attr_name", None) == "GOES-19 Earth")
+        self.assertEqual(entity._attr_unique_id, "entry_goes_16_earth_camera")
+        self.assertEqual(entity.entity_id, "camera.astronomy_space_suite_goes_16_earth")
+        self.assertEqual(entity.entity_picture, "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/latest.jpg")
+        self.assertEqual(entity.extra_state_attributes["source"], "NOAA GOES-19")
+
     def test_registration_and_metadata(self):
         entity = make_camera()
         self.assertEqual(entity._attr_name, "Meteosat-12 Earth")

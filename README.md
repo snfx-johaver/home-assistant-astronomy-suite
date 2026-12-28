@@ -72,12 +72,15 @@ See [the full release notes](CHANGELOG.md#200---2026-11-28).
 |--------|--------|------|
 | APOD Image | NASA Science | None |
 | EPIC Earth (full-disk natural color) | NASA | None |
-| GOES-16 Earth (Americas) | NOAA | None |
+| GOES-19 Earth (Americas) | NOAA | None |
 | GOES-18 Earth (Pacific) | NOAA | None |
 | Himawari-8 Earth (Asia/Pacific) | NICT Japan | None |
 | Meteosat-12 Earth (Europe/Africa GeoColour RGB) | EUMETSAT / NASA | None |
 | SDO Sun (171Å corona, extreme UV) | NASA | None |
 | SOHO Sun (LASCO C3 coronagraph) | ESA/NASA | None |
+
+The GOES-19 camera retains the legacy entity ID
+`camera.astronomy_space_suite_goes_16_earth` for dashboard compatibility.
 
 ### 🃏 Custom Lovelace Cards (16)
 All cards are prefixed **"ASS"** in the card picker for easy discovery.
@@ -786,7 +789,7 @@ home-assistant-astronomy-suite/
 | RocketLaunch.Live | fdo.rocketlaunch.live | Optional | 10 min |
 | ISS Position | api.wheretheiss.at + cached CelesTrak/SGP4 fallback | None | 10 min |
 | NOAA SWPC KP | services.swpc.noaa.gov | None | 10 min |
-| GOES-16/18 | cdn.star.nesdis.noaa.gov | None | Camera |
+| GOES-19/18 | cdn.star.nesdis.noaa.gov | None | Camera |
 | Himawari-8 | himawari8.nict.go.jp | None | Camera |
 | Meteosat-12 GeoColour | view.eumetsat.int/geoserver/wms | None | 10 min |
 | NASA SDO | sdo.gsfc.nasa.gov | None | Camera |
